@@ -960,8 +960,21 @@ export interface VimEditorState {
   insertCtrlXMode?: boolean;
   /** 마지막 INSERT 모드 종료 시점의 커서 위치 (gi, '^, `^ 용) */
   lastInsertPos?: { row: number; col: number; line: number } | null;
-  /** 직전 큰 점프 직전의 커서 위치 ('', `` 용) */
+  /**
+   * 직전 큰 점프 직전의 커서 위치 ('', `` 용, Vim w_pcmark). undefined 는 아직 점프하지 않은 상태(Vim 처럼 1행으로),
+   * null 은 마크가 있던 줄이 지워진 상태(mark_adjust 의 one_adjust, `''` 가 E20)입니다.
+   */
   lastJumpPos?: { row: number; col: number } | null;
+  /** setpcmark 가 바꾸기 전의 '' (Vim w_prev_pcmark). 명령이 끝나면 checkPcmark(markAdjust.ts)가 확인하고 지웁니다. null 은 지워진 줄 */
+  prevJumpPos?: { row: number; col: number } | null;
+  /**
+   * 실행 중인 Ex 명령 수식어 (Vim cmdmod): `:keepjumps` 는 점프 목록·'' 와 변경 목록·'. 를 바꾸지 않고(setpcmark·changed_common),
+   * `:lockmarks` 는 줄이 바뀌어도 마크·변경 목록·점프 목록·'< '> 를 옮기지 않습니다('' 는 옮김, mark_adjust). `globalBusy` 는 :g 가
+   * 줄마다 명령을 실행하는 동안 setpcmark 를 막습니다(global_busy, :g 가 처음 한 번만 남김). 명령이 끝나면 지웁니다.
+   */
+  exCmdMod?: { keepJumps?: true; lockMarks?: true; globalBusy?: true };
+  /** 이번 키의 Ex 명령이 :lockmarks 아래에서 실행되어 '[ '] 를 다시 정하지 않는다는 일시적 표시 (vimEngine 이 지움) */
+  lockedBracketMarks?: true;
   /** 마지막 버퍼 변경 위치 ('., `. 용) */
   lastChangeMark?: { row: number; col: number } | null;
   /** 마지막 변경 또는 복사(yank)된 텍스트의 시작/끝 경계 ('[, '], `[, `] 용) */
@@ -1006,7 +1019,13 @@ export interface VimEditorState {
    * Ex 명령이 커서를 이 위치에 두면서 curswant 를 바꾸지 않았다는 표시 (Vim 은 `beginline(BL_SOL)`·`set_indent` 처럼
    * `w_set_curswant` 를 켜지 않는 커서 이동 뒤 기억한 열을 유지합니다). 키 하나를 처리한 뒤 applyCurswant 가 지웁니다.
    */
-  keepCurswantAt?: CursorPosition;
+  keepCurswantAt?: CursorPosition & { own?: true };
+  /**
+   * Vim w_set_curswant: 마지막 명령이 curswant 를 커서 열로 다시 정하라고 표시했는지 (applyCurswant 가 정함). 엔진은 바로
+   * 갱신하므로 평소에는 쓰지 않고, 범위 `:normal` 이 줄마다 커서를 0열에 둘 때 그 열로 다시 정할지 고릅니다. `own` 이 있는
+   * keepCurswantAt 은 Ex 명령 안쪽 키가 정한 curswant 를 그대로 둡니다 (:normal 끝의 update_curswant).
+   */
+  setCurswant?: true;
   /** [count]/pattern 의 count (연산자 없이 검색을 시작할 때) */
   searchCount?: number;
   searchOperator?: {

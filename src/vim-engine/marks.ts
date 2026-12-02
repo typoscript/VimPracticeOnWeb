@@ -27,7 +27,8 @@ export function resolveMarkPosition(
     return state.marks?.[markChar] ?? null;
   }
   if (markChar === "'" || markChar === '`') {
-    return state.lastJumpPos ? { ...state.lastJumpPos } : { row: 0, col: 0 };
+    // 지워진 줄에 있던 '' 는 E20 (null), 한 번도 점프하지 않았으면 1행
+    return state.lastJumpPos === null ? null : state.lastJumpPos ? { ...state.lastJumpPos } : { row: 0, col: 0 };
   }
   if (markChar === '.') {
     if (state.lastChangeMark) {
@@ -152,10 +153,10 @@ export function computeSpecialMarksUpdate(
  * 점프 리스트에 현재(또는 지정된) 커서 위치를 기록합니다.
  * gg, G, [N]G, /, *, %, 'a 등 큰 점프가 일어나기 전 위치를 저장합니다.
  */
-export function recordJump(
-  state: VimEditorState,
-  fromPos?: CursorPosition
-): VimEditorState {
+export function recordJump(state: VimEditorState, fromPos?: CursorPosition): VimEditorState {
+  // :keepjumps 와 :g 안쪽 명령은 setpcmark 를 건너뜁니다. 바꾸기 전 '' 는 w_prev_pcmark 로 (checkPcmark 가 명령 끝에서 씀)
+  if (state.exCmdMod?.keepJumps || state.exCmdMod?.globalBusy) return state;
+  if (state.lastJumpPos) state = { ...state, prevJumpPos: state.lastJumpPos };
   const pos = fromPos ?? state.cursor;
   const list = state.jumpList ? [...state.jumpList] : [];
   const currentIndex = state.jumpIndex ?? list.length;
@@ -170,12 +171,7 @@ export function recordJump(
 
   const truncated = list.slice(0, Math.min(currentIndex, list.length));
   const last = truncated[truncated.length - 1];
-  if (
-    last &&
-    last.row === pos.line &&
-    last.col === pos.col &&
-    (last.filename ?? curFilename) === curFilename
-  ) {
+  if (last && last.row === pos.line && last.col === pos.col && (last.filename ?? curFilename) === curFilename) {
     return {
       ...state,
       jumpList: truncated,

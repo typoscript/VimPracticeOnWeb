@@ -15,6 +15,7 @@ import {
 import { appendRedirText, handleRedirCommand } from './vimscriptValues';
 import { vimRegexToJsRegex } from './vimRegex';
 import { msg } from './messages';
+import { recordChangeList } from './changelist';
 import {
   parseSingleAddress,
   extractRangeAndCommand,
@@ -136,7 +137,7 @@ function tryExecuteWithModifiers(
   let silentBang = false;
   let keeppatterns = false;
   let keepjumps = false;
-  let keepmarks = false;
+  let lockmarks = false;
   let noautocmd = false;
 
   for (;;) {
@@ -152,8 +153,8 @@ function tryExecuteWithModifiers(
       keeppatterns = true;
     } else if (mod.startsWith('keepj')) {
       keepjumps = true;
-    } else if (mod.startsWith('keepm') || mod.startsWith('lockm')) {
-      keepmarks = true;
+    } else if (mod.startsWith('lockm')) {
+      lockmarks = true;
     } else if (mod.startsWith('noa')) {
       noautocmd = true;
     }
@@ -173,34 +174,23 @@ function tryExecuteWithModifiers(
         hlsearchSuppressed: state.hlsearchSuppressed,
       }
     : null;
-  const savedJumps = keepjumps
-    ? {
-        jumpList: state.jumpList,
-        jumpIndex: state.jumpIndex,
-        lastJumpPos: state.lastJumpPos,
-      }
-    : null;
-  const savedMarks = keepmarks
-    ? {
-        marks: state.marks,
-        lastBracketMarks: state.lastBracketMarks,
-        lastChangeMark: state.lastChangeMark,
-      }
-    : null;
+  // :keepmarks 는 필터(:!)가 줄을 바꿀 때 마크를 옮기게 하는데, 기본 'cpoptions'(R 없음)에서는 원래 그렇게 하므로 할 일이 없습니다.
+  // :keepjumps·:lockmarks 는 명령을 실행하는 동안 cmdmod 표시(exCmdMod)를 켜 setpcmark·changed_common·mark_adjust 가 따릅니다.
+  const cmdMod = keepjumps || lockmarks ? { ...state.exCmdMod, ...(keepjumps ? { keepJumps: true as const } : {}), ...(lockmarks ? { lockMarks: true as const } : {}) } : null;
+  const base = noautocmd ? { ...state, noautocmdSuppressed: true } : state;
+  const inner = cmdMod ? { ...base, exCmdMod: cmdMod } : base;
 
-  let res = runInner(noautocmd ? { ...state, noautocmdSuppressed: true } : state, rest);
+  let res = runInner(inner, rest);
+  // 표시를 끄기 전에 변경 목록·마크 조정을 이 수식어 아래에서 끝냅니다 (바깥 키는 changeListTick 을 보고 다시 하지 않음)
+  if (cmdMod) res = { ...recordChangeList(inner, res), exCmdMod: state.exCmdMod };
+  // :lockmarks 아래의 변경은 '[ '] 를 정하지 않습니다
+  if (lockmarks) res = { ...res, lastBracketMarks: state.lastBracketMarks, lockedBracketMarks: true };
 
   if (noautocmd) {
     res = { ...res, noautocmdSuppressed: prevNoa };
   }
   if (savedSearch) {
     res = { ...res, ...savedSearch };
-  }
-  if (savedJumps) {
-    res = { ...res, ...savedJumps };
-  }
-  if (savedMarks) {
-    res = { ...res, ...savedMarks };
   }
   if (silentBang) {
     res = { ...res, bell: undefined, commandMessage: undefined };

@@ -22,12 +22,17 @@ interface Work {
   undoLine?: number;
   /** 같은 규칙으로 함께 옮기는 마크·점프 목록·퀵픽스 위치 (markAdjust.ts) */
   marks: TrackedMark[];
+  /** :keepjumps — changed_common 이 '. 와 변경 목록을 건드리지 않음 */
+  keepJumps?: boolean;
+  /** :lockmarks — mark_adjust 가 '. 와 변경 목록 항목을 옮기지 않음 */
+  lockMarks?: boolean;
 }
 
 const item = (row: number, col: number): ChangeListItem => ({ row, col, line: row });
 
 /** changed_common(): '. 를 옮기고, 새 실행 취소 단위의 첫 변경이 마지막 항목과 멀면 새 항목을 만듭니다. */
 function noteChange(w: Work, row: number, col: number): void {
+  if (w.keepJumps) return;
   w.last = { row, col };
   if (w.newChange || w.list.length === 0) {
     let add = true;
@@ -52,11 +57,11 @@ function adjustLines(w: Work, line1: number, line2: number, amount: number | nul
     if (after && row > line2) return row + after;
     return row;
   };
-  w.list = w.list.map((e) => {
+  if (!w.lockMarks) w.list = w.list.map((e) => {
     const row = map(e.row, true) as number;
     return row === e.row ? e : item(row, e.col);
   });
-  if (w.last) {
+  if (w.last && !w.lockMarks) {
     const row = map(w.last.row, false);
     w.last = row === null ? null : row === w.last.row ? w.last : { row, col: w.last.col };
   }
@@ -70,8 +75,10 @@ function adjustLines(w: Work, line1: number, line2: number, amount: number | nul
 function moveRowInto(w: Work, row: number, toRow: number, colAmount: number, spacesRemoved = 0): void {
   const col = (c: number) => (colAmount < 0 && c <= -colAmount ? 0 : c < spacesRemoved ? colAmount + spacesRemoved : c + colAmount);
   const move = (p: { row: number; col: number }) => (p.row === row ? { row: toRow, col: col(p.col) } : p);
-  w.list = w.list.map((e) => (e.row === row ? (({ row: r, col }) => item(r, col))(move(e)) : e));
-  if (w.last) w.last = move(w.last);
+  if (!w.lockMarks) {
+    w.list = w.list.map((e) => (e.row === row ? (({ row: r, col }) => item(r, col))(move(e)) : e));
+    if (w.last) w.last = move(w.last);
+  }
   adjustTrackedCols(w.marks, row, toRow, colAmount, spacesRemoved);
 }
 
@@ -286,7 +293,7 @@ function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string)
   if ((next.changeListTick ?? 0) !== (prev.changeListTick ?? 0)) return out;
   const undoing = hint?.kind === 'undo' || hint?.kind === 'redo';
   // 실행 취소는 줄만 되살린 덩어리의 모호한 자리를 u_save 한 첫 줄 쪽으로 맞춥니다 (같은 줄을 복사해 넣은 yyp 의 u)
-  const hunks = changedHunks(prev, next, undoing, hint?.kind === 'undo' ? hint.thenLine : hint?.kind === 'redo' ? hint.line : undefined, (hint?.kind === 'undo' || hint?.kind === 'redo') && Boolean(hint.whole));
+  const hunks = changedHunks(prev, next, undoing, hint?.kind === 'undo' ? hint.thenLine : hint?.kind === 'redo' ? hint.line : undefined, (hint?.kind === 'undo' || hint?.kind === 'redo') && Boolean(hint.whole), key);
   if (hunks.length === 0 && !forced && !undoing && repeatedInsertCol(prev, next, key) === null) return out;
 
   const tw = getOptions(next).textwidth ?? 0;
@@ -296,6 +303,8 @@ function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string)
     last: out.lastChangeMark ? { ...out.lastChangeMark } : null,
     cols: tw > 0 ? tw : 79,
     marks: collectTrackedMarks(prev, out),
+    keepJumps: Boolean(out.exCmdMod?.keepJumps),
+    lockMarks: Boolean(out.exCmdMod?.lockMarks),
   };
   const ctx: Ctx = { prev, next, key };
   if (undoing && hunks.length === 0) {
@@ -391,7 +400,7 @@ function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string)
   const recorded: VimEditorState = {
     ...writeTrackedMarks(out, w.marks),
     changeList: w.list,
-    changeIndex: w.list.length,
+    changeIndex: w.keepJumps ? out.changeIndex : w.list.length,
     changeListNewChange: w.newChange || undefined,
     lastChangeMark: w.last,
     changeListTick: (out.changeListTick ?? 0) + 1,
@@ -477,14 +486,15 @@ function repeatedInsertCol(prev: VimEditorState, next: VimEditorState, key: stri
 }
 
 /** 바뀐 덩어리. 버퍼를 모두 지워 빈 줄 하나가 남으면 Vim 처럼 모든 줄 삭제로 봅니다 (ML_EMPTY). */
-function changedHunks(prev: VimEditorState, next: VimEditorState, splitHunks: boolean, slideTo?: number, whole = false): Hunk[] {
+function changedHunks(prev: VimEditorState, next: VimEditorState, splitHunks: boolean, slideTo?: number, whole = false, key?: string): Hunk[] {
   const wasEmpty = prev.lines.length === 1 && prev.lines[0] === '';
   // 빈 줄 하나뿐인 버퍼의 dd 도 줄을 지운 것 (del_lines → ML_EMPTY)
   if (wasEmpty && !splitHunks && next.lines.length === 1 && next.lines[0] === '' && next.registers?.['"'] !== prev.registers?.['"'] && next.registers?.['"']?.type === 'line' && next.mode === 'NORMAL') {
     return [{ oldStart: 0, oldCount: 1, newStart: 0, newCount: 0 }];
   }
   // 한 줄뿐인 버퍼는 줄 단위 삭제(dd, "_dd, :d, 줄 단위 레지스터)일 때만 줄을 지운 것으로 봅니다 (x·dw 는 글자 삭제)
-  const linewiseDelete = /d$/.test(prev.pendingKeys ?? '') || (next.registers?.['"'] !== prev.registers?.['"'] && next.registers?.['"']?.type === 'line');
+  // ("bdw 처럼 d 뒤에 모션이 오면 글자 삭제)
+  const linewiseDelete = (/d$/.test(prev.pendingKeys ?? '') && (key === undefined || key === 'd')) || (next.registers?.['"'] !== prev.registers?.['"'] && next.registers?.['"']?.type === 'line');
   // 줄 단위 레지스터가 버퍼보다 적은 줄을 담았으면 남은 빈 줄은 지우지 않은 줄입니다 (빈 줄 두 개 중 하나의 dd·dw)
   const reg = next.registers?.['"'];
   const partial = reg !== prev.registers?.['"'] && reg?.type === 'line' && typeof reg.content === 'string' && reg.content.split('\n').length < prev.lines.length;

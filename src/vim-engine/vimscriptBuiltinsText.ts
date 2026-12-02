@@ -49,6 +49,8 @@ function resolveScriptMarkPosition(
     return state.marks?.[markChar] ?? null;
   }
   if (markChar === "'" || markChar === '`') {
+    // 지워진 줄에 있던 '' 는 E20 (null), 한 번도 점프하지 않았으면 1행
+    if (state.lastJumpPos === null) return null;
     return state.lastJumpPos ? { ...state.lastJumpPos } : { row: 0, col: 0 };
   }
   if (markChar === '.') {

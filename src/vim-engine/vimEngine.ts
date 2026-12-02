@@ -2,6 +2,7 @@ import { getVimEngineConfig } from './config';
 import { RegisterEntry, VimEditorState } from './types';
 import { macroKeysToRegisterText, registerEntryText } from './registers';
 import { applyCurswant, CURSWANT_EOL } from './curswant';
+import { checkPcmark, syncVisualUndoMark } from './markAdjust';
 import {
   doubledLineOpOverflow,
   keepRepeatOnFailure,
@@ -523,7 +524,8 @@ export function rawHandleKey(
   nextState = updateYankRing(state, nextState, key, isReplayingDot || macroDepth > 0);
 
   // 특수 마크('., '[, ']) 자동 갱신 (버퍼 변경 시)
-  const specialMarksPatch = computeSpecialMarksUpdate(state, nextState);
+  const specialMarksPatch = nextState.lockedBracketMarks ? null : computeSpecialMarksUpdate(state, nextState);
+  if (nextState.lockedBracketMarks) nextState = { ...nextState, lockedBracketMarks: undefined };
   if (specialMarksPatch) {
     nextState = {
       ...nextState,
@@ -595,7 +597,7 @@ function applyKeyRules(input: VimEditorState, raw: VimEditorState, key: string, 
     const clamped = clampCursor(next.lines, next.cursor, 'NORMAL');
     if (clamped.col !== next.cursor.col || clamped.line !== next.cursor.line) next = { ...next, cursor: clamped };
   }
-  next = applyCurswant(input, next, key);
+  next = syncVisualUndoMark(input, applyCurswant(input, next, key));
   next = rememberOperatorCharSearch(input, next, key);
   next = trackVisualOpVcol(input, next, key);
   next = recordVisualRepeat(input, next, key, isReplayingDot);
@@ -606,7 +608,7 @@ function applyKeyRules(input: VimEditorState, raw: VimEditorState, key: string, 
   next = keepRepeatOnFailure(input, next, key, isReplayingDot);
   next = applyEmptyBufferDelete(input, next, key);
   next = dropEmptyInsertUndo(input, next, key);
-  return normalizeRepeatKeys(input, next);
+  return checkPcmark(normalizeRepeatKeys(input, next));
 }
 
 const KEEPS_AUTO_INDENT = new Set(['Ctrl-t', 'Ctrl+t', 'Ctrl-d', 'Ctrl+d', 'Enter']);

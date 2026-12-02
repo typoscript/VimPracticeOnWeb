@@ -130,9 +130,13 @@ describe('순정 Vim 100% 완성 패치 — 노멀·Ex 기본 문법', () => {
     expect(s.jumpList).toEqual(origJumpList);
     expect(s.lastJumpPos).toEqual(origLastJump);
 
-    // :keepmarks mark a -> 마크가 덮어씌워지지 않고 보존됨
-    s = runEx(s, ':keepmarks mark a');
+    // :keepmarks 는 필터(:!)의 마크 조정에만 쓰이고 (기본 'cpoptions' 에서는 할 일 없음) 마크 설정을 막지 않음 (nvim 과 같음)
     expect(s.marks).toEqual(origMarks);
+    s = runEx(s, ':keepmarks normal! ma');
+    expect(s.marks?.a?.row).toBe(4);
+    s = runEx(s, ':normal! ggma');
+    expect(s.marks).toEqual(origMarks);
+    s = runEx(s, ':5');
 
     // :lockmarks s/eee/EEE/ -> lastBracketMarks / marks 보존
     const beforeLockMarks = s.marks;

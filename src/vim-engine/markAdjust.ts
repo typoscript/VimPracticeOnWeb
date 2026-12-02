@@ -19,6 +19,7 @@ type Slot =
   | { kind: 'mark'; name: string }
   | { kind: 'insert' }
   | { kind: 'pcmark' }
+  | { kind: 'prevPcmark' }
   | { kind: 'visual'; end: 'anchor' | 'cursor' }
   | { kind: 'dotVisual'; end: 'anchor' | 'cursor' }
   | { kind: 'jump'; index: number }
@@ -50,6 +51,13 @@ function inCurrentFile(state: VimEditorState, pos: { filename?: string; bufferId
  */
 export function collectTrackedMarks(prev: VimEditorState, next: VimEditorState): TrackedMark[] {
   const out: TrackedMark[] = [];
+  const pc = next.lastJumpPos as (MarkPosition & { row: number; col: number }) | null | undefined;
+  if (pc && inCurrentFile(next, pc)) out.push({ slot: { kind: 'pcmark' }, mode: 'del', row: pc.row, col: pc.col });
+  // w_prev_pcmark: 이번 명령이 setpcmark 했으면(:d, :>, :g) 그 전 '' 도 옮깁니다 (checkpcmark 가 씀)
+  const prevPc = next.prevJumpPos;
+  if (prevPc) out.push({ slot: { kind: 'prevPcmark' }, mode: 'del', row: prevPc.row, col: prevPc.col });
+  // :lockmarks 는 '' 만 옮깁니다
+  if (next.exCmdMod?.lockMarks) return out;
   const insertSetNow = next.lastInsertPos !== prev.lastInsertPos;
   for (const [name, pos] of Object.entries(next.marks ?? {})) {
     if (isFileMark(name)) {
@@ -59,8 +67,6 @@ export function collectTrackedMarks(prev: VimEditorState, next: VimEditorState):
     }
   }
   if (next.lastInsertPos && !insertSetNow) out.push({ slot: { kind: 'insert' }, mode: 'del', row: next.lastInsertPos.row, col: next.lastInsertPos.col });
-  const pc = next.lastJumpPos as (MarkPosition & { row: number; col: number }) | null | undefined;
-  if (pc && inCurrentFile(next, pc)) out.push({ slot: { kind: 'pcmark' }, mode: 'del', row: pc.row, col: pc.col });
   const vis = next.lastVisualSelection;
   if (vis) {
     out.push({ slot: { kind: 'visual', end: 'anchor' }, mode: 'nodel', row: vis.anchor.line, col: vis.anchor.col });
@@ -119,6 +125,7 @@ export function writeTrackedMarks(state: VimEditorState, items: TrackedMark[]): 
   let marks = state.marks;
   let insert = state.lastInsertPos;
   let pcmark = state.lastJumpPos;
+  let prevPcmark = state.prevJumpPos;
   let visual = state.lastVisualSelection;
   let dotVisual = state.dotSavedVisual?.sel ?? null;
   let jumps = state.jumpList;
@@ -137,6 +144,8 @@ export function writeTrackedMarks(state: VimEditorState, items: TrackedMark[]): 
     } else if (s.kind === 'pcmark') {
       if (!pcmark || (pcmark.row === m.row && pcmark.col === m.col)) continue;
       pcmark = m.row === null ? null : { ...pcmark, row: m.row, col: m.col };
+    } else if (s.kind === 'prevPcmark') {
+      if (prevPcmark && (prevPcmark.row !== m.row || prevPcmark.col !== m.col)) prevPcmark = m.row === null ? null : { ...prevPcmark, row: m.row, col: m.col };
     } else if (s.kind === 'visual' || s.kind === 'dotVisual') {
       const sel = s.kind === 'visual' ? visual : dotVisual;
       if (!sel || m.row === null) continue;
@@ -164,6 +173,7 @@ export function writeTrackedMarks(state: VimEditorState, items: TrackedMark[]): 
     marks !== state.marks ||
     insert !== state.lastInsertPos ||
     pcmark !== state.lastJumpPos ||
+    prevPcmark !== state.prevJumpPos ||
     visual !== state.lastVisualSelection ||
     dotVisual !== (state.dotSavedVisual?.sel ?? null) ||
     jumps !== state.jumpList ||
@@ -175,6 +185,7 @@ export function writeTrackedMarks(state: VimEditorState, items: TrackedMark[]): 
     marks,
     lastInsertPos: insert,
     lastJumpPos: pcmark,
+    ...(prevPcmark !== state.prevJumpPos ? { prevJumpPos: prevPcmark } : {}),
     lastVisualSelection: visual,
     ...(state.dotSavedVisual ? { dotSavedVisual: { sel: dotVisual } } : {}),
     jumpList: jumps,
@@ -200,4 +211,32 @@ export function restoreUndoMarks(state: VimEditorState, saved: StateSnapshot['un
   const named = saved.named ?? {};
   const marks = Object.keys(named).length > 0 ? { ...(state.marks ?? {}), ...named } : state.marks;
   return { ...state, marks, ...(saved.visual ? { lastVisualSelection: saved.visual } : {}) };
+}
+
+/**
+ * 비주얼 연산이 만든 실행 취소 기록의 uh_visual 은 이번 선택입니다(end_visual_mode 뒤 u_save). 처리기가 선택을 남기지 않아
+ * applyCurswant 가 끝내기 직전 선택을 저장한 경우(`vu`, `v~` …)도 이번 키가 새로 만든 기록에 그 선택을 적습니다.
+ */
+export function syncVisualUndoMark(prev: VimEditorState, next: VimEditorState): VimEditorState {
+  const vis = next.lastVisualSelection;
+  if (!/^(VISUAL|SELECT)/.test(prev.mode) || /^(VISUAL|SELECT)/.test(next.mode)) return next;
+  if (!vis || vis === prev.lastVisualSelection || next.dotSavedVisual) return next;
+  const stack = next.undoStack ?? [];
+  const top = stack[stack.length - 1];
+  if (!top || top === prev.undoStack?.[prev.undoStack.length - 1] || top.undoMarks?.visual === vis) return next;
+  // 처리기가 남긴 선택은 changelist.ts 의 withVisualUndoMark 가 조정 전 좌표로 이미 적었습니다
+  if (top.undoMarks?.visual && top.undoMarks.visual !== prev.lastVisualSelection) return next;
+  return { ...next, undoStack: [...stack.slice(0, -1), { ...top, undoMarks: { ...top.undoMarks, visual: vis } }] };
+}
+
+/**
+ * checkpcmark(): 명령이 끝나면 setpcmark 가 남긴 그 전 '' (w_prev_pcmark)를 확인하고 지웁니다. 이번 명령의 '' 가 지워졌거나
+ * (mark_adjust) 커서와 같은 자리면(이미 그 자리에 있던 gg) 그 전 '' 로 되돌립니다.
+ */
+export function checkPcmark(state: VimEditorState): VimEditorState {
+  if (state.prevJumpPos === undefined) return state;
+  const prev = state.prevJumpPos;
+  const pc = state.lastJumpPos;
+  const back = prev && (pc === null || (pc && pc.row === state.cursor.line && pc.col === state.cursor.col));
+  return { ...state, prevJumpPos: undefined, ...(back ? { lastJumpPos: prev } : {}) };
 }

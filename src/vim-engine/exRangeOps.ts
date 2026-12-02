@@ -6,6 +6,8 @@ import { compileVimRegex } from './vimRegex';
 import { msg } from './messages';
 import { getRegisterContent, isControlChar, registerTextToKeys, syncRegisters } from './registers';
 import { recordChangeList } from './changelist';
+import { recordJump } from './marks';
+import { cursorVirtualColumn } from './virtualColumn';
 import type { KeyRunner } from './exSubstitute';
 import type { ExCommandRunner } from './exWorkspaceCommands';
 
@@ -74,6 +76,12 @@ export function executeGlobalCommand(
     };
   }
 
+  // global_exe: setpcmark 는 처음 한 번만 하고, 줄마다 실행하는 명령 안에서는 막습니다 (global_busy)
+  state = recordJump(state);
+  const outerMod = state.exCmdMod;
+  const busy = (s: VimEditorState): VimEditorState => ({ ...s, exCmdMod: { ...outerMod, globalBusy: true } });
+  const done = (s: VimEditorState): VimEditorState => ({ ...s, exCmdMod: outerMod });
+
   // 1. :g/pattern/d (매칭 줄 일괄 삭제)
   if (action === 'd' || action === 'delete' || action === '') {
     // Vim global_exe → ex_operators: 첫 일치 줄의 curswant 열(beginline(BL_SOL))에서 실행 취소 기록이 시작됩니다.
@@ -118,7 +126,7 @@ export function executeGlobalCommand(
   if (normMatch) {
     const bang = normMatch[2] === '!';
     const normKeys = normMatch[3];
-    let curState = pushUndoSnapshot(state);
+    let curState = busy(pushUndoSnapshot(state));
 
     // Vim 처럼 위에서부터 실행하고, 지워지거나 바뀐 줄의 표시는 버립니다 (`:g/x/norm dd` 의 레지스터는 마지막으로 지운 줄).
     let pending = [...matchedIndices];
@@ -134,7 +142,8 @@ export function executeGlobalCommand(
     else curState = withUndoFieldsOf(curState, state);
 
     return settleCursorPastEnd({
-      ...curState,
+      ...done(curState),
+      keepCurswantAt: { ...curState.cursor, own: true },
       mode: 'NORMAL',
       visualAnchor: undefined,
       commandBuffer: undefined,
@@ -144,7 +153,7 @@ export function executeGlobalCommand(
   }
 
   // 3. 그 밖의 Ex 명령 (:g/pat/s//X/, :g/^/m0, :g/pat/t$, :g/pat/j …)
-  if (runEx) return executeGlobalExCommand(state, matchedIndices, action, runEx);
+  if (runEx) return done(executeGlobalExCommand(busy(state), matchedIndices, action, runEx));
 
   return {
     ...state,
@@ -264,11 +273,13 @@ export function applyRangeCount(
  * :[range]d [x] [count] 줄 삭제를 실행합니다. (레지스터 x 에 저장, `_` 는 블랙홀, 대문자는 누적)
  */
 export function executeRangeDelete(
-  state: VimEditorState,
+  origState: VimEditorState,
   range: { startLine: number; endLine: number },
   _commandStr: string,
   register?: string
 ): VimEditorState {
+  // ex_operators: :d 는 지우기 전에 setpcmark (지운 줄에 있던 '' 는 mark_adjust 가 그 전 '' 로 되돌림)
+  const state = recordJump(origState);
   // Vim ex_operators: 첫 줄의 curswant 열(beginline(BL_SOL))로 커서를 옮긴 뒤 지우므로 실행 취소는 그 자리로 돌아갑니다.
   const stateWithUndo = pushUndoSnapshotAt(state, {
     line: range.startLine,
@@ -416,6 +427,8 @@ export function executeRangeNorm(
     commandBuffer: undefined,
     commandType: undefined,
     commandMessage: msg('{count}개 줄에 normal 명령을 실행했습니다.', { count }),
+    // ex_normal 끝의 update_curswant: 안쪽 마지막 명령이 정한 curswant 를 그대로 둡니다 (실패한 f( 뒤에는 앞 줄의 값)
+    keepCurswantAt: { ...curState.cursor, own: true },
   };
 }
 
@@ -460,8 +473,9 @@ function runNormalKeysOnLine(
   let curState: VimEditorState = {
     ...state,
     cursor: keepCursor ? state.cursor : { line: lineIdx, col: 0 },
-    // [range]:norm 은 둘째 줄부터 curswant 를 0열로 다시 정합니다 (nvim: :1,2norm dd 뒤 0열, :g/pat/norm dd 는 원래 열 유지).
-    ...(resetCurswant ? { curswant: 0 } : {}),
+    // [range]:norm 은 둘째 줄부터 커서만 0열로 옮기고, 앞 줄의 마지막 명령이 w_set_curswant 를 켰으면 exec_normal 의
+    // update_curswant 가 curswant 를 그 0열(탭이면 탭 끝 화면 열)로 다시 정합니다 (:1,2norm dd 는 0열, :2,3norm j 는 유지).
+    ...(resetCurswant && state.setCurswant ? { curswant: cursorVirtualColumn({ ...state, mode: 'NORMAL', visualAnchor: undefined, cursor: { line: lineIdx, col: 0 } }), setCurswant: undefined } : {}),
     mode: 'NORMAL',
     pendingKeys: undefined,
     recordingMacro: null, changeListUndoJoin: true,

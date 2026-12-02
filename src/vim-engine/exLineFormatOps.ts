@@ -6,6 +6,7 @@ import { msg } from './messages';
 import { getOptions } from './setEngine';
 import { moveToFirstNonBlank } from './motions';
 import { joinLines, shiftLineIndent } from './lineOperators';
+import { recordJump } from './marks';
 
 /* Ex 범위 줄 명령 :center :right :left, :j, :> :<, :p :nu :l (exRangeOps.ts 에서 분리) */
 
@@ -165,12 +166,14 @@ export function executeJoinRange(
  * :[range]>[>] [count] / :[range]<[<] [count]: Ex 범위 들여쓰기/내어쓰기를 실행합니다.
  */
 export function executeShiftRange(
-  state: VimEditorState,
+  origState: VimEditorState,
   range: { startLine: number; endLine: number } | null,
   direction: 'in' | 'out',
   shiftCount: number,
   lineCount?: number
 ): VimEditorState {
+  // ex_operators: :> :< 도 setpcmark
+  const state = recordJump(origState);
   const maxIdx = Math.max(0, state.lines.length - 1);
   let startLine: number;
   let endLine: number;

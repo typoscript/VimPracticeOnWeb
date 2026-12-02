@@ -93,10 +93,11 @@ export function parsePending(pendingKeys?: string): ParsedPending {
  */
 export function withoutBell(state: VimEditorState): VimEditorState {
   if (state.cursorPastEnd) state = settleCursorPastEnd(state);
-  if (!state.bell && !state.keepCurswantAt) return state;
+  if (!state.bell && !state.keepCurswantAt && !state.lockedBracketMarks) return state;
   const copy = { ...state };
   delete copy.bell;
   delete copy.keepCurswantAt;
+  delete copy.lockedBracketMarks;
   return copy;
 }
 

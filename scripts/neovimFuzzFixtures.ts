@@ -1056,6 +1056,36 @@ const CASES: Case[] = [
   { id: 'block-eol-redo-delete', text: 'abcdef\nxy\nabcdefgh\nab', cursor: { row: 0, col: 3 }, keys: '<C-v>j$dj0fd.' },
   // 'startofline' 이면 비주얼 gg 는 첫 비공백
   { id: 'visual-gg-sol', text: TB, cursor: { row: 0, col: 6 }, keys: '<C-v>+gg<', options: 'sol' },
+  // 범위 :normal 은 앞 줄의 마지막 명령이 w_set_curswant 를 켰을 때만 다음 줄 0열(탭이면 탭 끝)로 curswant 를 다시 정함
+  { id: 'fzw-13-977', text: TB, cursor: { row: 0, col: 2 }, keys: 'ca[(<Esc>:%norm f(D<CR>>{g~~' },
+  { id: 'fzw-14-199', text: TB, cursor: { row: 3, col: 0 }, keys: 'ddP2RX<Esc>ma:2,$norm >><CR>', options: 'nojs' },
+  { id: 'range-norm-j-keeps-curswant', text: 'abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef', cursor: { row: 0, col: 3 }, keys: ':2,3norm j<CR>j' },
+  { id: 'range-norm-shift-resets-curswant', text: 'abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef', cursor: { row: 0, col: 3 }, keys: ':2,3norm >><CR>j' },
+  { id: 'range-norm-dollar-h', text: 'abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef', cursor: { row: 0, col: 3 }, keys: ':2,3norm $h<CR>j' },
+  { id: 'global-norm-j-keeps-curswant', text: 'abcdef\nabcdef\nabcdef\nabcdef', cursor: { row: 0, col: 3 }, keys: ':g/a/norm j<CR>gg' },
+  // 처리기가 선택을 남기지 않는 비주얼 연산(vu)도 실행 취소 기록의 uh_visual 은 이번 선택 (u 뒤 gv)
+  { id: 'fzw-5-38', text: 'ab\ncd ef\nghij\nk', cursor: { row: 1, col: 4 }, keys: '<C-v>wr#iw<C-o>$!<Esc>vf uugvd', options: 'ic' },
+  // "bdw 는 글자 삭제 (한 줄 버퍼에서 줄을 지운 것으로 보지 않음)
+  { id: 'fz-10-241', text: T1, cursor: { row: 0, col: 20 }, keys: ':g/a/d<CR>"ayw"bdw"ap' },
+  // :d :> :< 는 setpcmark, 지운 줄의 '' 는 그 전 '' 로 (checkpcmark), 둘 다 지워지면 E20
+  { id: 'pcmark-ex-delete-shifts', text: TM, cursor: { row: 0, col: 0 }, keys: "3G:1d<CR>''x" },
+  { id: 'pcmark-ex-delete-prev', text: TM, cursor: { row: 0, col: 0 }, keys: "3G:3d<CR>''x" },
+  { id: 'pcmark-deleted-e20', text: TM, cursor: { row: 0, col: 0 }, keys: "3G5G:3,5d<CR>''x" },
+  { id: 'pcmark-deleted-backtick-e20', text: TM, cursor: { row: 0, col: 0 }, keys: '3G5G:3,5d<CR>``x' },
+  { id: 'pcmark-global-once', text: TM, cursor: { row: 0, col: 0 }, keys: "4G:g/c3/d<CR>''x" },
+  { id: 'pcmark-ex-shift', text: TM, cursor: { row: 0, col: 0 }, keys: "2G:4><CR>''x" },
+  { id: 'pcmark-same-position', text: TM, cursor: { row: 0, col: 0 }, keys: "3Gggggx''x" },
+  { id: 'pcmark-dd-deleted', text: TM, cursor: { row: 0, col: 0 }, keys: "3Gggdd:3<CR>''x" },
+  // :keepjumps 는 '' 와 변경 목록·'. 를 바꾸지 않음, :lockmarks 는 마크·변경 목록 항목·'[ '] 를 옮기지 않음 ('' 는 옮김)
+  { id: 'keepjumps-delete', text: TM, cursor: { row: 0, col: 0 }, keys: "3Gx:keepjumps 5d<CR>''x" },
+  { id: 'keepjumps-normal-dd', text: TM, cursor: { row: 0, col: 0 }, keys: "3Gma:keepjumps normal! ggdd<CR>'ax" },
+  { id: 'lockmarks-delete-above', text: TM, cursor: { row: 0, col: 0 }, keys: "4Gma:lockmarks 1d<CR>gg'ax" },
+  { id: 'lockmarks-delete-mark-line', text: TM, cursor: { row: 0, col: 0 }, keys: '4Gma:lockmarks 4d<CR>gg`ax' },
+  { id: 'lockmarks-pcmark-adjusted', text: TM, cursor: { row: 0, col: 0 }, keys: "4G2G:lockmarks 1d<CR>''x" },
+  { id: 'lockmarks-changelist', text: TM, cursor: { row: 0, col: 0 }, keys: '3Gix<Esc>5G:lockmarks 1d<CR>' },
+  { id: 'lockmarks-bracket-marks', text: TM, cursor: { row: 0, col: 2 }, keys: '3Gx4G:lockmarks s/d/D/<CR>`[x' },
+  { id: 'lockmarks-normal', text: TM, cursor: { row: 0, col: 0 }, keys: "4Gma:lockmarks normal! ggdd<CR>'ax" },
+  { id: 'lockmarks-visual', text: TM, cursor: { row: 0, col: 0 }, keys: '4GggVj<Esc>G:lockmarks 1,3d<CR>gvd' },
 ];
 
 const LUA = `

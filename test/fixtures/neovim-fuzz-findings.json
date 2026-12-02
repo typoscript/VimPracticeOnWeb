@@ -21783,5 +21783,664 @@
       "mode": "n",
       "changelist": "0:0|1"
     }
+  },
+  {
+    "id": "fzw-13-977",
+    "text": "\tif (a) {\n\t\tb(1, 2);\n\t}\nend",
+    "cursor": {
+      "row": 0,
+      "col": 2
+    },
+    "keys": "ca[(<Esc>:%norm f(D<CR>>{g~~",
+    "expected": {
+      "lines": [
+        "    IF ",
+        "      b",
+        "    }",
+        "end"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "(1, 2);",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:3 0:0|2"
+    }
+  },
+  {
+    "id": "fzw-14-199",
+    "text": "\tif (a) {\n\t\tb(1, 2);\n\t}\nend",
+    "cursor": {
+      "row": 3,
+      "col": 0
+    },
+    "keys": "ddP2RX<Esc>ma:2,$norm >><CR>",
+    "options": "nojs",
+    "expected": {
+      "lines": [
+        "\tif (a) {",
+        "      b(1, 2);",
+        "  XXd",
+        "    }"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "end\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "4:0 2:1 3:0|3"
+    }
+  },
+  {
+    "id": "range-norm-j-keeps-curswant",
+    "text": "abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": ":2,3norm j<CR>j",
+    "expected": {
+      "lines": [
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "range-norm-shift-resets-curswant",
+    "text": "abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": ":2,3norm >><CR>j",
+    "expected": {
+      "lines": [
+        "abcdef",
+        "  abcdef",
+        "  abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "range-norm-dollar-h",
+    "text": "abcdef\nabcdef\nabcdef\nabcdef\nabcdef\nabcdef",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": ":2,3norm $h<CR>j",
+    "expected": {
+      "lines": [
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 4
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "global-norm-j-keeps-curswant",
+    "text": "abcdef\nabcdef\nabcdef\nabcdef",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": ":g/a/norm j<CR>gg",
+    "expected": {
+      "lines": [
+        "abcdef",
+        "abcdef",
+        "abcdef",
+        "abcdef"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "fzw-5-38",
+    "text": "ab\ncd ef\nghij\nk",
+    "cursor": {
+      "row": 1,
+      "col": 4
+    },
+    "keys": "<C-v>wr#iw<C-o>$!<Esc>vf uugvd",
+    "options": "ic",
+    "expected": {
+      "lines": [
+        "ab",
+        "w#####",
+        "####",
+        "k"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 5
+      },
+      "reg": "!",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:6|1"
+    }
+  },
+  {
+    "id": "fz-10-241",
+    "text": "const total = sum(a, b) + 42;\nif (total > 10) {\n  log(\"big\", total);\n}\nreturn total;",
+    "cursor": {
+      "row": 0,
+      "col": 20
+    },
+    "keys": ":g/a/d<CR>\"ayw\"bdw\"ap",
+    "expected": {
+      "lines": [
+        "}"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "}",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0 0:0|2"
+    }
+  },
+  {
+    "id": "pcmark-ex-delete-shifts",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3G:1d<CR>''x",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "c",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "pcmark-ex-delete-prev",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3G:3d<CR>''x",
+    "expected": {
+      "lines": [
+        "1 one",
+        "b2 two",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "a",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0 0:0|2"
+    }
+  },
+  {
+    "id": "pcmark-deleted-e20",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3G5G:3,5d<CR>''x",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "f",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "pcmark-deleted-backtick-e20",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3G5G:3,5d<CR>``x",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "f",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "pcmark-global-once",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "4G:g/c3/d<CR>''x",
+    "expected": {
+      "lines": [
+        "1 one",
+        "b2 two",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "a",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0 0:0|2"
+    }
+  },
+  {
+    "id": "pcmark-ex-shift",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "2G:4><CR>''x",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "2 two",
+        "c3 three",
+        "  d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "b",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:0 1:0|2"
+    }
+  },
+  {
+    "id": "pcmark-same-position",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3Gggggx''x",
+    "expected": {
+      "lines": [
+        "1 one",
+        "b2 two",
+        "3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "c",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 2:0|2"
+    }
+  },
+  {
+    "id": "pcmark-dd-deleted",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3Gggdd:3<CR>''x",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "c",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "keepjumps-delete",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3Gx:keepjumps 5d<CR>''x",
+    "expected": {
+      "lines": [
+        "1 one",
+        "b2 two",
+        "3 three",
+        "d4 four",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "a",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0 0:0|2"
+    }
+  },
+  {
+    "id": "keepjumps-normal-dd",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3Gma:keepjumps normal! ggdd<CR>'ax",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "c",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "lockmarks-delete-above",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "4Gma:lockmarks 1d<CR>gg'ax",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "e",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 3:0|2"
+    }
+  },
+  {
+    "id": "lockmarks-delete-mark-line",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "4Gma:lockmarks 4d<CR>gg`ax",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "e",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "lockmarks-pcmark-adjusted",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "4G2G:lockmarks 1d<CR>''x",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "c3 three",
+        "4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "d",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 2:0|2"
+    }
+  },
+  {
+    "id": "lockmarks-changelist",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "3Gix<Esc>5G:lockmarks 1d<CR>",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "xc3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "a1 one\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0 0:0|2"
+    }
+  },
+  {
+    "id": "lockmarks-bracket-marks",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 2
+    },
+    "keys": "3Gx4G:lockmarks s/d/D/<CR>`[x",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3hree",
+        "D4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 2
+      },
+      "reg": "t",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:2 3:0 2:2|3"
+    }
+  },
+  {
+    "id": "lockmarks-normal",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "4Gma:lockmarks normal! ggdd<CR>'ax",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "e",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 3:0|2"
+    }
+  },
+  {
+    "id": "lockmarks-visual",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "4GggVj<Esc>G:lockmarks 1,3d<CR>gvd",
+    "expected": {
+      "lines": [
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "d4 four\ne5 five\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
   }
 ]
