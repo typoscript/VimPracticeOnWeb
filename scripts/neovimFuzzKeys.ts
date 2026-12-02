@@ -12,6 +12,9 @@ const SPECIAL: Record<string, string> = {
   '<C-o>': 'Ctrl-o',
   '<C-t>': 'Ctrl-t',
   '<C-d>': 'Ctrl-d',
+  '<C-k>': 'Ctrl-k',
+  '<C-@>': 'Ctrl-@',
+  '<Tab>': 'Tab',
 };
 
 export function toEngineKeys(notation: string): string[] {

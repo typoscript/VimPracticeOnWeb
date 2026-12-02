@@ -136,6 +136,9 @@ function parseBrace(pattern: string, start: number): { source: string; end: numb
   return { source: q + lazy, end: i };
 }
 
+/** \\< \\> 의 키워드 글자 (Vim 'iskeyword' 기본값 @,48-57,_,192-255 와 그 위 글자) */
+const KEYWORD_CLASS = '[0-9A-Za-z_\\u00C0-\\uFFFF]';
+
 export function translateVimPattern(pattern: string, opts: VimPatternOptions = {}): VimPatternInfo {
   let level: MagicLevel = 'm';
   let caseOverride: VimPatternInfo['caseOverride'] = null;
@@ -301,11 +304,12 @@ export function translateVimPattern(pattern: string, opts: VimPatternOptions = {
         atStart = true;
         lastAtomStart = -1;
         break;
+      // \< \> : 'iskeyword' 기본값(@,48-57,_,192-255)처럼 é 같은 Latin-1 글자와 그 위 글자도 키워드로 봅니다
       case '<':
-        out += '\\b(?=\\w)';
+        out += `(?<!${KEYWORD_CLASS})(?=${KEYWORD_CLASS})`;
         break;
       case '>':
-        out += '\\b(?<=\\w)';
+        out += `(?<=${KEYWORD_CLASS})(?!${KEYWORD_CLASS})`;
         break;
       case '@': {
         // \@= \@! \@<= \@<! : 바로 앞 원자를 앞뒤 조건으로 바꿈
@@ -382,7 +386,7 @@ export function escapeVimPattern(text: string): string {
 
 /** * / # / g* / g# 이 사용하는 검색 패턴: wholeWord면 \<word\> 로 단어 전체, 아니면 글자 그대로 (:help star / gstar) */
 export function starSearchPattern(word: string, wholeWord = true): string {
-  return wholeWord && /^\w+$/.test(word) ? `\\<${word}\\>` : escapeVimPattern(word);
+  return wholeWord && new RegExp(`^${KEYWORD_CLASS}+$`).test(word) ? `\\<${word}\\>` : escapeVimPattern(word);
 }
 
 export interface ComputeSearchCountOptions {

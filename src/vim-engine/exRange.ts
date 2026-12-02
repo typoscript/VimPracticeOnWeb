@@ -1,16 +1,19 @@
 import { VimEditorState } from './types';
 import { compileVimRegex } from './vimRegex';
 import { msg } from './messages';
+import { resolveMarkPosition } from './marks';
 
 /**
- * 버퍼에서 패턴과 매칭되는 줄 번호를 검색합니다.
+ * 버퍼에서 패턴과 매칭되는 줄 번호를 검색합니다 (Vim get_address 의 `/pat/`·`?pat?`).
+ * 앞으로 찾기는 현재 줄 끝(MAXCOL)부터라 다음 줄부터, 뒤로 찾기는 현재 줄 처음부터라 이전 줄부터 찾고,
+ * 'wrapscan' 이면 버퍼 끝을 돌아 현재 줄까지 찾습니다. 'nowrapscan' 이면 E385/E384 입니다.
  */
 function searchPatternLine(
   pattern: string,
   state: VimEditorState,
   fromLine: number,
   forward: boolean
-): number | null {
+): number | null | 'nowrap' {
   if (state.lines.length === 0) return null;
   let regex: RegExp;
   try {
@@ -20,22 +23,40 @@ function searchPatternLine(
   }
 
   const total = state.lines.length;
-  if (forward) {
-    for (let offset = 0; offset < total; offset++) {
-      const idx = (fromLine + offset) % total;
-      if (regex.test(state.lines[idx])) {
-        return idx;
-      }
-    }
-  } else {
-    for (let offset = 0; offset < total; offset++) {
-      const idx = (fromLine - offset + total) % total;
-      if (regex.test(state.lines[idx])) {
-        return idx;
-      }
-    }
+  const wrapscan = state.options?.wrapscan !== false;
+  for (let offset = 1; offset <= total; offset++) {
+    const raw = forward ? fromLine + offset : fromLine - offset;
+    if (!wrapscan && (raw < 0 || raw >= total)) return 'nowrap';
+    const idx = ((raw % total) + total) % total;
+    regex.lastIndex = 0;
+    if (regex.test(state.lines[idx])) return idx;
   }
   return null;
+}
+
+function patternNotFound(found: number | null | 'nowrap', pat: string, forward: boolean, consumed: number) {
+  // 찾지 못해도 패턴은 마지막 검색 패턴이 됩니다 (search_regcomp 가 먼저 저장)
+  const searched = { pattern: pat, forward };
+  if (found === 'nowrap') {
+    return forward
+      ? { line: -1, consumed, searched, error: msg('E385: 파일 맨 아래까지 검색했으나 찾지 못했습니다: {pattern}', { pattern: pat }) }
+      : { line: -1, consumed, searched, error: msg('E384: 파일 맨 위까지 검색했으나 찾지 못했습니다: {pattern}', { pattern: pat }) };
+  }
+  return { line: -1, consumed, searched, error: msg('E486: 패턴을 찾을 수 없습니다: {pat}', { pat }) };
+}
+
+/**
+ * '< '> 의 줄. 비주얼 모드에서 `:` 를 눌러 바로 쓰는 중이면 앵커·커서, 그 밖에는 저장된 '< '> 마크
+ * (줄 추가·삭제를 따라 옮겨진 위치, marks.ts 의 resolveMarkPosition)입니다.
+ */
+function visualRangeLines(state: VimEditorState): { start: number; end: number } | null {
+  if (state.visualAnchor) {
+    return { start: Math.min(state.visualAnchor.line, state.cursor.line), end: Math.max(state.visualAnchor.line, state.cursor.line) };
+  }
+  const lt = resolveMarkPosition(state, '<');
+  const gt = resolveMarkPosition(state, '>');
+  if (!lt || !gt) return null;
+  return { start: Math.min(lt.row, gt.row), end: Math.max(lt.row, gt.row) };
 }
 
 /**
@@ -44,13 +65,13 @@ function searchPatternLine(
 export function parseSingleAddress(
   input: string,
   state: VimEditorState,
-  fromLine?: number,
-  isSecondAddr = false
-): { line: number; consumed: number; error?: string } | null {
+  fromLine?: number
+): { line: number; consumed: number; error?: string; searched?: { pattern: string; forward: boolean } } | null {
   const totalLines = state.lines.length;
   const baseFromLine = fromLine ?? state.cursor.line;
   let consumed = 0;
   let baseLine: number | null = null;
+  let searched: { pattern: string; forward: boolean } | undefined;
 
   // 1. 순방향 패턴 검색: /pattern/
   if (input.startsWith('/')) {
@@ -75,12 +96,13 @@ export function parseSingleAddress(
     }
     if (idx < input.length && input[idx] === '/') {
       consumed = idx + 1;
-      const searchStart = isSecondAddr ? (baseFromLine + 1) % totalLines : baseFromLine;
-      const matchedLine = searchPatternLine(pat, state, searchStart, true);
-      if (matchedLine === null) {
-        return { line: -1, consumed, error: msg('E486: 패턴을 찾을 수 없습니다: {pat}', { pat }) };
-      }
+      // 빈 패턴(`//`)은 마지막 검색 패턴
+      if (pat === '') pat = state.lastSearchQuery ?? '';
+      if (pat === '') return { line: -1, consumed, error: msg('E35: 이전 정규식이 없습니다') };
+      const matchedLine = searchPatternLine(pat, state, baseFromLine, true);
+      if (matchedLine === null || matchedLine === 'nowrap') return patternNotFound(matchedLine, pat, true, consumed);
       baseLine = matchedLine;
+      searched = { pattern: pat, forward: true };
     } else {
       return null;
     }
@@ -108,12 +130,13 @@ export function parseSingleAddress(
     }
     if (idx < input.length && input[idx] === '?') {
       consumed = idx + 1;
-      const searchStart = isSecondAddr ? (baseFromLine - 1 + totalLines) % totalLines : baseFromLine;
-      const matchedLine = searchPatternLine(pat, state, searchStart, false);
-      if (matchedLine === null) {
-        return { line: -1, consumed, error: msg('E486: 패턴을 찾을 수 없습니다: {pat}', { pat }) };
-      }
+      // 빈 패턴(`//`)은 마지막 검색 패턴
+      if (pat === '') pat = state.lastSearchQuery ?? '';
+      if (pat === '') return { line: -1, consumed, error: msg('E35: 이전 정규식이 없습니다') };
+      const matchedLine = searchPatternLine(pat, state, baseFromLine, false);
+      if (matchedLine === null || matchedLine === 'nowrap') return patternNotFound(matchedLine, pat, false, consumed);
       baseLine = matchedLine;
+      searched = { pattern: pat, forward: false };
     } else {
       return null;
     }
@@ -123,16 +146,10 @@ export function parseSingleAddress(
     if (input.length < 2) return null;
     const m = input[1];
     consumed = 2;
-    if (m === '<') {
-      baseLine = Math.min(
-        state.visualAnchor?.line ?? state.lastVisualSelection?.anchor.line ?? state.cursor.line,
-        state.cursor.line
-      );
-    } else if (m === '>') {
-      baseLine = Math.max(
-        state.visualAnchor?.line ?? state.lastVisualSelection?.cursor.line ?? state.cursor.line,
-        state.cursor.line
-      );
+    if (m === '<' || m === '>') {
+      const vis = visualRangeLines(state);
+      if (!vis) return { line: -1, consumed, error: msg('E20: 마크가 설정되지 않았습니다: \'{m}', { m }) };
+      baseLine = m === '<' ? vis.start : vis.end;
     } else if (state.marks && state.marks[m] !== undefined) {
       baseLine = state.marks[m].row;
     } else {
@@ -177,7 +194,7 @@ export function parseSingleAddress(
     rest = input.slice(consumed);
   }
 
-  return { line: baseLine + offset, consumed };
+  return { line: baseLine + offset, consumed, ...(searched ? { searched } : {}) };
 }
 
 /**
@@ -194,6 +211,10 @@ export function extractRangeAndCommand(
   isLineZero?: boolean;
   /** 주어진 주소 수 (Vim `addr_count`): `%`·`'<,'>`·`a,b` 는 2, 주소 하나는 1 */
   addrCount?: number;
+  /** `;` 가 옮긴 커서 줄 (Vim 은 명령이 실패해도 그대로 둠) */
+  cursorLine?: number;
+  /** 마지막 `/pat/`·`?pat?` 주소 (Vim do_search: 마지막 검색 패턴·방향이 되고 curswant 를 다시 정함) */
+  searched?: { pattern: string; forward: boolean };
 } {
   const raw = rawInput.replace(/^:\s*/, '').trimStart();
   const totalLines = state.lines.length;
@@ -216,11 +237,10 @@ export function extractRangeAndCommand(
   // 2. '<,'> 또는 <,> (비주얼 선택 영역)
   const visMatch = raw.match(/^('<,'>|<,>)/);
   if (visMatch) {
-    const anchorLine =
-      state.visualAnchor?.line ?? state.lastVisualSelection?.anchor.line ?? state.cursor.line;
-    const cursorLine = state.cursor.line;
-    const startLine = Math.max(0, Math.min(anchorLine, cursorLine));
-    const endLine = Math.min(Math.max(0, totalLines - 1), Math.max(anchorLine, cursorLine));
+    const vis = visualRangeLines(state);
+    if (!vis) return { range: null, hasRange: true, command: '', error: msg('E20: 마크가 설정되지 않았습니다: \'{m}', { m: '<' }) };
+    const startLine = Math.max(0, vis.start);
+    const endLine = Math.min(Math.max(0, totalLines - 1), vis.end);
     const cmd = raw.slice(visMatch[0].length).trimStart();
     return {
       range: { startLine, endLine },
@@ -231,9 +251,9 @@ export function extractRangeAndCommand(
   }
 
   // 3. 첫 번째 주소 시도
-  const res1 = parseSingleAddress(raw, state, state.cursor.line, false);
+  const res1 = parseSingleAddress(raw, state, state.cursor.line);
   if (res1?.error) {
-    return { range: null, hasRange: true, command: '', error: res1.error };
+    return { range: null, hasRange: true, command: '', error: res1.error, searched: res1.searched };
   }
   if (!res1 || res1.consumed === 0) {
     return { range: null, hasRange: false, command: raw };
@@ -245,6 +265,8 @@ export function extractRangeAndCommand(
   let rangeEnd = res1.line;
   let hasSecond = false;
   let workingState = state;
+  let cursorLine: number | undefined;
+  let searched = res1.searched;
 
   for (;;) {
     const rest = raw.slice(consumed);
@@ -255,21 +277,23 @@ export function extractRangeAndCommand(
     const clampedPrev = Math.max(0, Math.min(Math.max(0, totalLines - 1), prevLine));
     if (isSemicolon) {
       workingState = { ...workingState, cursor: { line: clampedPrev, col: 0 } };
+      cursorLine = clampedPrev;
     }
     const afterSep = rest.slice(sepMatch[0].length);
     const resNext = parseSingleAddress(
       afterSep,
       workingState,
-      isSemicolon ? clampedPrev : prevLine,
-      true
+      // Vim: `,` 뒤 주소의 기준은 커서 줄(앞선 `;` 가 옮긴 커서), `;` 뒤는 앞 주소
+      isSemicolon ? clampedPrev : workingState.cursor.line
     );
     if (resNext?.error) {
-      return { range: null, hasRange: true, command: '', error: resNext.error };
+      return { range: null, hasRange: true, command: '', error: resNext.error, cursorLine, searched: resNext.searched ?? searched };
     }
     if (!resNext || resNext.consumed === 0) {
-      return { range: null, hasRange: true, command: '', error: msg('E16: 유효하지 않은 범위입니다') };
+      return { range: null, hasRange: true, command: '', error: msg('E16: 유효하지 않은 범위입니다'), cursorLine, searched };
     }
     consumed += sepMatch[0].length + resNext.consumed;
+    if (resNext.searched) searched = resNext.searched;
     rangeStart = prevLine;
     rangeEnd = resNext.line;
     prevLine = resNext.line;
@@ -280,7 +304,11 @@ export function extractRangeAndCommand(
   const cmdAfterRange = raw.slice(consumed).trimStart();
   const highest = hasSecond ? Math.max(rangeStart, rangeEnd) : res1.line;
   if (cmdAfterRange !== '' && highest > totalLines - 1) {
-    return { range: null, hasRange: true, command: '', error: msg('E16: 유효하지 않은 범위입니다') };
+    return { range: null, hasRange: true, command: '', error: msg('E16: 유효하지 않은 범위입니다'), cursorLine, searched };
+  }
+  // Vim: 거꾸로 된 범위는 바꿀지 묻는데(입력이 없으면 취소), 엔진은 :silent 처럼 E493 으로 멈춥니다.
+  if (cmdAfterRange !== '' && hasSecond && rangeStart > rangeEnd) {
+    return { range: null, hasRange: true, command: '', error: msg('E493: 거꾸로 된 범위입니다'), cursorLine, searched };
   }
 
   if (hasSecond) {
@@ -292,6 +320,8 @@ export function extractRangeAndCommand(
       hasRange: true,
       command: cmd,
       addrCount: 2,
+      cursorLine,
+      searched,
     };
   } else {
     // 단일 주소 범위
@@ -303,6 +333,7 @@ export function extractRangeAndCommand(
       command: cmd,
       isLineZero: res1.line === -1,
       addrCount: 1,
+      searched,
     };
   }
 }

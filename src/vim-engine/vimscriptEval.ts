@@ -110,6 +110,9 @@ export function writeLValue(ctx: EvalContext, lv: LValue, value: VimScriptValue)
       ctx.state = {
         ...ctx.state,
         lastSearchQuery: toVimString(value),
+        // Vim set_last_search_pat: 방향은 앞으로, 오프셋은 없음
+        lastSearchDirection: 'forward',
+        lastSearchOffset: null,
         hlsearchSuppressed: false,
       };
       return;
@@ -131,19 +134,27 @@ export function writeLValue(ctx: EvalContext, lv: LValue, value: VimScriptValue)
     const strVal = toVimString(value);
     const prevEntry = ctx.state.registers?.[reg];
     const prevStr = prevEntry ? registerEntryText(prevEntry) : '';
-    const finalContent = isAppend && prevEntry ? `${prevStr}${strVal}` : strVal;
+    // Vim write_reg_contents (MAUTO): 줄바꿈으로 끝나면 줄 단위(끝 줄바꿈 하나는 떼어 냄), 아니면 문자 단위
+    const autoLine = !isAppend && /\n$/.test(strVal);
+    const finalContent = isAppend && prevEntry ? `${prevStr}${strVal}` : autoLine ? strVal.slice(0, -1) : strVal;
     const nextEntry = {
-      type: (isAppend && prevEntry && prevEntry.type === 'line' ? 'line' : 'char') as 'char' | 'line',
+      type: ((isAppend && prevEntry && prevEntry.type === 'line') || autoLine ? 'line' : 'char') as 'char' | 'line',
       content: finalContent,
     };
+    // `@"` 는 무명 레지스터가 가리키는 레지스터(없으면 0)에 쓰고, 그 레지스터를 가리키는 무명 레지스터도 같이 바뀝니다.
+    const link = ctx.state.unnamedRegisterLink;
+    const alsoUnnamed = reg !== '"' && link === reg;
+    const linkedTarget = reg === '"' ? link ?? '0' : undefined;
     ctx.state = {
       ...ctx.state,
       registers: {
         ...(ctx.state.registers ?? {}),
         [reg]: nextEntry,
+        ...(linkedTarget ? { [linkedTarget]: nextEntry } : {}),
+        ...(alsoUnnamed ? { '"': nextEntry } : {}),
         ...(reg === '+' || reg === '*' ? { '+': nextEntry, '*': nextEntry } : {}),
       },
-      ...(reg === '"' ? { clipboard: { type: nextEntry.type === 'line' ? 'line' : 'text', content: finalContent } } : {}),
+      ...(reg === '"' || alsoUnnamed ? { clipboard: { type: nextEntry.type === 'line' ? 'line' : 'text', content: finalContent } } : {}),
       ...(reg === '+' || reg === '*' ? { systemClipboard: finalContent } : {}),
     };
     return;

@@ -73,7 +73,8 @@ export function getFirstNonBlankCol(lineText: string | undefined): number {
   if (!lineText || lineText.length === 0) {
     return 0;
   }
-  const match = lineText.search(/\S/);
+  // Vim skipwhite: 공백·탭만 건너뜁니다 (\f 같은 제어 글자는 비공백)
+  const match = lineText.search(/[^ \t]/);
   return match !== -1 ? match : lineText.length - 1;
 }
 

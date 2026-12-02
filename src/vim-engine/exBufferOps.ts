@@ -7,6 +7,7 @@ import { buildVfsMap, getVfsFile } from './vfs';
 import { executeReadShell } from './shellEngine';
 import { msg } from './messages';
 import { parseAddress } from './exRange';
+import { previousTildeText } from './exSubstituteReplace';
 
 interface ParsedSortOptions {
   descending: boolean;
@@ -175,7 +176,7 @@ export function executeSort(
         patternRegex = compileVimRegex(effectivePat, {
           ignorecase: parsed.ignoreCase,
           smartcase: false,
-          lastSubstitute: state.lastSubstitute?.replacement,
+          lastSubstitute: previousTildeText(state),
         });
       } catch {
         return {

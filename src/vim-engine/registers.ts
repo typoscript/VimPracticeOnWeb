@@ -134,9 +134,18 @@ export function syncRegisters(
     newRegisters['*'] = { type: regType, content: clip.content, ...blockWidthProp };
   }
 
-  // Vim :help quote0 / quote1 — 이름 있는 레지스터를 지정한 복사·삭제는 "0 / "1 을 바꾸지 않습니다.
+  // Vim :help quote0 — 이름 있는 레지스터를 지정한 복사는 "0 을 바꾸지 않습니다. 삭제는 줄 단위·여러 줄이면 op_delete 처럼
+  // "1 에도 넣고(shift_delete_registers), 소문자 레지스터면 무명 레지스터가 "1 을 가리킵니다 (대문자 덧붙이기는 그대로 a).
+  let link: string | undefined = namedKey ?? undefined;
   if (namedKey) {
-    // 번호 레지스터는 그대로 둡니다.
+    if (!isYank && (regType === 'line' || clip.content.includes('\n') || useRegOne)) {
+      for (let i = 9; i >= 2; i--) {
+        const prevEntry = newRegisters[String(i - 1)];
+        if (prevEntry) newRegisters[String(i)] = prevEntry;
+      }
+      newRegisters['1'] = { type: regType, content: clip.content, ...blockWidthProp };
+      if (!/^[A-Z]$/.test(reg ?? '')) link = '1';
+    }
   } else if (isYank) {
     newRegisters['0'] = {
       type: regType,
@@ -172,7 +181,7 @@ export function syncRegisters(
   return {
     ...nextState,
     registers: newRegisters,
-    unnamedRegisterLink: namedKey ?? undefined,
+    unnamedRegisterLink: link,
     systemClipboard: (reg === '+' || reg === '*') ? clip.content : nextState.systemClipboard,
     activeRegister: undefined,
   };

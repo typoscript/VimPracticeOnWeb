@@ -1,10 +1,13 @@
 /**
  * 실제 Neovim 과 엔진을 무작위 키 시퀀스로 비교하는 퍼저입니다.
  *
- *   npm run fuzz:neovim -- [--cases 1500] [--seed 1] [--profile basic|wide] [--changelist] [--marks] [--out path.json]
+ *   npm run fuzz:neovim -- [--cases 1500] [--seed 1] [--profile basic|wide|ex] [--changelist] [--marks] [--out path.json]
  *
  * `--changelist` 는 변경 목록(getchangelist(): 항목 줄·열과 현재 위치)도 비교합니다 (g; g, 없이도 기록 차이를 찾음).
  * `--marks` 는 소문자 마크(줄·열)와 '< '> 의 줄도 비교합니다 (mark_adjust: 줄 추가·삭제·잇기·이동·실행 취소 뒤 마크 위치).
+ *
+ * `--profile ex` 는 :s 플래그·특수 치환·\= 식, :&& g&, :t :m :d :y :pu, :let @a, " A 덧붙이기, 검색 오프셋, \v \V 패턴,
+ * 입력 모드 Ctrl-v·Ctrl-k·Ctrl-a·Ctrl-@ 를 더합니다(scripts/neovimFuzzEx.ts).
  *
  * `--profile wide` 는 블록 비주얼 I/A/c/r/>, 문자·줄 단위 비주얼 I/A, 태그·꺾쇠 객체, gJ·gv·gi·g; g,, 입력 모드 Ctrl-r/Ctrl-w/Ctrl-u/Ctrl-t/Ctrl-d,
  * :normal 변형, R, xp·ddp, 그리고 케이스마다 옵션 묶음(ai, sol, ww=h,l, nows, sw=4 …, scripts/neovimFuzzWide.ts)을 더합니다.
@@ -22,6 +25,8 @@ import { configureVimEngine, executeCommandLine, handleKey, registerEntryText, r
 import type { VimEditorState } from '../src/vim-engine';
 import { WIDE_OPTION_SETS, WIDE_TEXTS, randomWideCommand } from './neovimFuzzWide';
 import type { WideContext } from './neovimFuzzWide';
+import { EX_OPTION_SETS, EX_TEXTS, randomExCommand } from './neovimFuzzEx';
+import type { ExContext } from './neovimFuzzEx';
 
 configureVimEngine({ devChecks: false, locale: 'en' });
 
@@ -79,10 +84,11 @@ let sawChange = false;
 let sawSearch = false;
 let sawMark = false;
 let sawMacro = false;
-let profile: 'basic' | 'wide' = 'basic';
+let profile: 'basic' | 'wide' | 'ex' = 'basic';
 let compareChangelist = false;
 let compareMarks = false;
 const wideCtx: WideContext = { sawVisual: false, sawInsert: false, sawChange: false };
+const exCtx: ExContext = { sawInsert: false, sawSubstitute: false, sawVisual: false, sawSearch: false };
 
 function randomExtendedCommand(rng: Rng): string {
   const r = rng.next();
@@ -125,6 +131,7 @@ function randomCommandRaw(rng: Rng): string {
     wideCtx.sawChange = sawChange;
     return randomWideCommand(rng, wideCtx);
   }
+  if (profile === 'ex' && rng.chance(0.45)) return randomExCommand(rng, exCtx);
   if (rng.chance(0.3)) return randomExtendedCommand(rng);
   const r = rng.next();
   if (r < 0.28) return maybeCount(rng) + randomMotion(rng);
@@ -169,10 +176,10 @@ interface FuzzCase {
 function generateCases(count: number, seed: number): FuzzCase[] {
   const rng = new Rng(seed);
   const cases: FuzzCase[] = [];
-  const texts = profile === 'wide' ? [...TEXTS, ...WIDE_TEXTS] : TEXTS;
+  const texts = profile === 'wide' ? [...TEXTS, ...WIDE_TEXTS] : profile === 'ex' ? [...TEXTS, ...EX_TEXTS] : TEXTS;
   for (let i = 0; i < count; i++) {
     const text = rng.pick(texts);
-    const options = profile === 'wide' && rng.chance(0.5) ? rng.pick(WIDE_OPTION_SETS) : undefined;
+    const options = profile === 'wide' && rng.chance(0.5) ? rng.pick(WIDE_OPTION_SETS) : profile === 'ex' && rng.chance(0.5) ? rng.pick(EX_OPTION_SETS) : undefined;
     const lines = text.split('\n');
     const row = Math.floor(rng.next() * lines.length);
     const col = Math.floor(rng.next() * Math.max(1, lines[row].length));
@@ -183,7 +190,8 @@ function generateCases(count: number, seed: number): FuzzCase[] {
     sawMark = false;
     sawMacro = false;
     Object.assign(wideCtx, { sawVisual: false, sawInsert: false, sawChange: false });
-    const id = profile === 'wide' ? `fzw-${seed}-${i}` : `fz-${seed}-${i}`;
+    Object.assign(exCtx, { sawInsert: false, sawSubstitute: false, sawVisual: false, sawSearch: false });
+    const id = profile === 'wide' ? `fzw-${seed}-${i}` : profile === 'ex' ? `fzx-${seed}-${i}` : `fz-${seed}-${i}`;
     cases.push({ id, text, cursor: { row, col }, commands: Array.from({ length: n }, () => randomCommand(rng)), ...(options ? { options } : {}) });
   }
   return cases;
@@ -254,7 +262,8 @@ function changeListText(s: VimEditorState): string {
 /** Neovim 의 줄 단위 레지스터는 끝에 줄바꿈이 붙습니다. 녹화한 매크로는 Vim 처럼 실제 키 바이트(ESC = \x1b)로 비교합니다. */
 function regText(s: VimEditorState): string {
   const entry = s.registers?.['"'];
-  return entry ? registerEntryText(entry) + (entry.type === 'line' ? '\n' : '') : '';
+  // getreg() 는 줄 안의 <NUL>(치환 \n 이 넣은 글자)을 줄바꿈으로 돌려줍니다.
+  return entry ? (registerEntryText(entry) + (entry.type === 'line' ? '\n' : '')).replace(/\x00/g, '\n') : '';
 }
 
 interface StepSnapshot {
@@ -317,7 +326,7 @@ for _, c in ipairs(cases) do
   end
   local function snap()
     local cur = vim.api.nvim_win_get_cursor(0)
-    return { lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), cursor = { row = cur[1] - 1, col = cur[2] }, reg = vim.fn.getreg('"'), cl = cltext(), mk = mktext() }
+    return { lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), cursor = { row = cur[1] - 1, col = vim.fn.charcol('.') - 1 }, reg = vim.fn.getreg('"'), cl = cltext(), mk = mktext() }
   end
   local ok, err = pcall(function()
     for _, cmd in ipairs(c.commands) do
@@ -332,7 +341,7 @@ for _, c in ipairs(cases) do
   table.insert(results, {
     id = c.id,
     lines = vim.api.nvim_buf_get_lines(0, 0, -1, false),
-    cursor = { row = cur[1] - 1, col = cur[2] },
+    cursor = { row = cur[1] - 1, col = vim.fn.charcol('.') - 1 },
     reg = vim.fn.getreg('"'),
     regType = (function() local t = vim.fn.getregtype('"'); if t == "V" then return "line" elseif t:sub(1, 1) == "\\22" then return "block" else return "char" end end)(),
     error = (not ok) and tostring(err) or nil,
@@ -373,10 +382,11 @@ async function main(): Promise<void> {
   };
   const count = Number(opt('cases', '1500'));
   const seed = Number(opt('seed', '1'));
-  profile = opt('profile', 'basic') === 'wide' ? 'wide' : 'basic';
+  const profileArg = opt('profile', 'basic');
+  profile = profileArg === 'wide' || profileArg === 'ex' ? profileArg : 'basic';
   compareChangelist = args.includes('--changelist');
   compareMarks = args.includes('--marks');
-  const outPath = opt('out', path.join(os.tmpdir(), `neovim-fuzz-${profile === 'wide' ? 'wide-' : ''}${seed}.json`));
+  const outPath = opt('out', path.join(os.tmpdir(), `neovim-fuzz-${profile === 'basic' ? '' : profile + '-'}${seed}.json`));
 
   const cases = generateCases(count, seed);
   const nvim = await runNeovim(cases);

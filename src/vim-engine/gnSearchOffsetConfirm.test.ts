@@ -168,7 +168,7 @@ describe('Search Cursor Offsets (/pattern/e, /pattern/s+N, /pattern/+N)', () => 
     expect(state.cursor).toEqual({ line: 0, col: 8 });
   });
 
-  it('/pattern/+1 라인 오프셋은 매칭된 줄 바로 아랫줄의 첫 비공백 문자로 이동한다', () => {
+  it('/pattern/+1 라인 오프셋은 매칭된 줄 바로 아랫줄의 0열로 이동한다 (:help search-offset "in column 1", nvim 확인)', () => {
     let state = createState([
       '// section 1',
       'const x = 1;',
@@ -176,11 +176,11 @@ describe('Search Cursor Offsets (/pattern/e, /pattern/s+N, /pattern/+N)', () => 
       '  const y = 2;',
     ]);
 
-    // /section 2/+1 -> line 2의 다음 줄인 line 3의 첫 비공백 문자(col 2)
+    // /section 2/+1 -> line 2의 다음 줄인 line 3의 0열 (들여쓰기와 상관없음)
     for (const k of ['/', 's', 'e', 'c', 't', 'i', 'o', 'n', ' ', '2', '/', '+', '1', 'Enter']) {
       state = handleKey(state, k);
     }
-    expect(state.cursor).toEqual({ line: 3, col: 2 });
+    expect(state.cursor).toEqual({ line: 3, col: 0 });
   });
 
   it('d/pattern/e 연산자 결합 시 매치 끝 글자까지 포함하여 문자 단위 삭제한다', () => {

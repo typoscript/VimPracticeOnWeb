@@ -14,6 +14,7 @@ import {
   getWordAtCursor,
 } from './search';
 import { starSearchPattern } from './vimRegex';
+import { isKeywordChar } from './wordMotion';
 import { recordJump } from './marks';
 import { getOptions } from './setEngine';
 import { addHistory, navigateHistory, openCommandLineWindow } from './cmdlineWindow';
@@ -233,7 +234,8 @@ export function applyIncsearchPreview(
   const rawQuery = state.commandBuffer ?? '';
   const backward = state.commandType === '?';
   const delimChar = backward ? '?' : '/';
-  const parsedQuery = parseSearchQuery(rawQuery, delimChar);
+  // `/<CR>` 는 마지막 패턴을 마지막 오프셋으로 찾습니다 (:help /<CR>)
+  const parsedQuery = rawQuery.length === 0 ? { pattern: '', offset: state.lastSearchOffset ?? null } : parseSearchQuery(rawQuery, delimChar);
   const pattern = parsedQuery.pattern;
 
   if (!pattern) {
@@ -311,24 +313,25 @@ export function executeSearchQuery(
     searchCount: undefined,
   };
 
-  if (rawQuery.length === 0) {
-    return {
-      ...state,
-      ...cleanSearchTemp,
-      mode: 'NORMAL',
-      cursor: returnCursor,
-      viewport: state.searchOriginViewport ?? state.viewport,
-      commandBuffer: undefined,
-      commandType: undefined,
-      commandMessage: undefined,
-      searchOperator: undefined,
-    };
+  // `/pat/;/pat2/`: 첫 검색으로 간 자리에서 다음 검색을 이어서 합니다 (:help //;). 연산자 대기 중에는 지원하지 않습니다.
+  const chain = state.searchOperator ? null : splitSearchChain(rawQuery, state.commandType === '?' ? '?' : '/');
+  if (chain) {
+    const first = executeSearchQuery(state, chain.first, isReplayingDot);
+    if (first.bell) return first;
+    const second = executeSearchQuery(
+      { ...first, mode: 'SEARCH', commandType: chain.nextDelim, searchOriginCursor: undefined, searchCount: undefined },
+      chain.rest,
+      isReplayingDot
+    );
+    // 이어진 검색이 실패하면 처음 자리로 돌아갑니다
+    return second.bell ? { ...second, cursor: returnCursor, viewport: state.searchOriginViewport ?? state.viewport } : second;
   }
 
   const backward = state.commandType === '?';
   const delimChar = backward ? '?' : '/';
   const direction: 'forward' | 'backward' = backward ? 'backward' : 'forward';
-  const parsedQuery = parseSearchQuery(rawQuery, delimChar);
+  // `/<CR>` 는 마지막 패턴을 마지막 오프셋으로 찾습니다 (:help /<CR>)
+  const parsedQuery = rawQuery.length === 0 ? { pattern: '', offset: state.lastSearchOffset ?? null } : parseSearchQuery(rawQuery, delimChar);
   const offset = parsedQuery.offset;
   const failBase = {
     ...state,
@@ -649,19 +652,21 @@ export function executeWordSearch(
   // Vim find_ident_under_cursor: 커서 아래 키워드, 없으면 커서 뒤 줄 안의 첫 키워드를 쓰고 그 시작에서 찾습니다.
   // 키워드가 없으면 커서 뒤 첫 비공백 문자열(;; 등)을 씁니다. 공백만 남았을 때만 E348 입니다.
   let keywordCol = state.cursor.col;
-  while (keywordCol < currentLine.length && !/\w/.test(currentLine[keywordCol])) keywordCol++;
+  while (keywordCol < currentLine.length && !isKeywordChar(currentLine[keywordCol])) keywordCol++;
   let word: string | null = null;
   if (keywordCol < currentLine.length) {
-    while (keywordCol > 0 && /\w/.test(currentLine[keywordCol - 1])) keywordCol--;
+    while (keywordCol > 0 && isKeywordChar(currentLine[keywordCol - 1])) keywordCol--;
     word = getWordAtCursor(currentLine, keywordCol);
   } else {
     keywordCol = state.cursor.col;
     while (keywordCol < currentLine.length && /\s/.test(currentLine[keywordCol])) keywordCol++;
     // 커서가 문자열 가운데면 그 비공백·비키워드 문자열의 처음부터 씁니다 (") 의 ) 에서 * 는 ") 를 찾음).
     if (keywordCol === state.cursor.col) {
-      while (keywordCol > 0 && /[^\s\w]/.test(currentLine[keywordCol - 1])) keywordCol--;
+      while (keywordCol > 0 && isPunctChar(currentLine[keywordCol - 1])) keywordCol--;
     }
-    word = currentLine.slice(keywordCol).match(/^[^\s\w]+/)?.[0] ?? null;
+    let end = keywordCol;
+    while (end < currentLine.length && isPunctChar(currentLine[end])) end++;
+    word = end > keywordCol ? currentLine.slice(keywordCol, end) : null;
   }
   if (!word) {
     return { ...state, pendingKeys: undefined, bell: true, commandMessage: msg('E348: 커서 아래에 단어가 없습니다') };
@@ -721,4 +726,28 @@ export function executeWordSearch(
         : msg('단어 \'{word}\' 역방향 검색 ({v}/{matchesCount})', { word, v: matchIdx + 1, matchesCount: matches.length }),
     pendingKeys: undefined,
   };
+}
+
+/** `pat/e;/pat2` 를 첫 검색과 나머지로 나눕니다 (오프셋 뒤의 `;` 다음이 `/` 나 `?` 일 때만) */
+function splitSearchChain(raw: string, delim: '/' | '?'): { first: string; rest: string; nextDelim: '/' | '?' } | null {
+  let i = 0;
+  let sawDelim = false;
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === '\\') {
+      i += 2;
+      continue;
+    }
+    if (!sawDelim && ch === delim) sawDelim = true;
+    else if (sawDelim && ch === ';' && (raw[i + 1] === '/' || raw[i + 1] === '?')) {
+      return { first: raw.slice(0, i), rest: raw.slice(i + 2), nextDelim: raw[i + 1] as '/' | '?' };
+    }
+    i++;
+  }
+  return null;
+}
+
+/** 공백도 키워드('iskeyword')도 아닌 글자 */
+function isPunctChar(ch: string | undefined): boolean {
+  return !!ch && !/\s/.test(ch) && !isKeywordChar(ch);
 }

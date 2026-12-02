@@ -322,7 +322,7 @@ export function handleNormalGOperator(
     return { handled: true, state: moveByExtraMotion(state, `g${key}`, parsedTotalCount) };
   }
   if (key === '&') {
-    const res = executeCommandLine({ ...state, pendingKeys: undefined }, '%&&', runHandleKey);
+    const res = executeCommandLine({ ...state, pendingKeys: undefined }, '%s//~/&', runHandleKey); // g& = :%s//~/& (마지막 검색 패턴)
     return { handled: true, state: res.bell ? res : { ...res, lastChangeKeys: isReplayingDot ? state.lastChangeKeys : ['g', '&'] } };
   }
   if (key === '-') {

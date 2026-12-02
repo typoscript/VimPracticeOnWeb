@@ -316,7 +316,7 @@ export function insertAtFirstNonBlank(state: VimEditorState): VimEditorState {
   const stateWithSnapshot = pushUndoSnapshot(state);
   const currentLine = state.lines[state.cursor.line] ?? '';
   // Vim nv_edit 'I': beginline(BL_WHITE) — 공백뿐인 줄이면 줄 끝에서 입력합니다.
-  const firstNonBlank = /\S/.test(currentLine) ? getFirstNonBlankCol(currentLine) : currentLine.length;
+  const firstNonBlank = /[^ \t]/.test(currentLine) ? getFirstNonBlankCol(currentLine) : currentLine.length;
 
   return {
     ...stateWithSnapshot,

@@ -342,6 +342,12 @@ export function executeRangeYank(
   return syncRegisters({ ...state, activeRegister: register ?? undefined }, res, true);
 }
 
+/** ex_put 이 레지스터를 보기 전에 옮기는 커서: 주소의 줄(:0pu 는 첫 줄), 열은 줄 길이에만 맞춤 */
+function putUndoCursor(state: VimEditorState, insertAfterLine: number): CursorPosition {
+  const line = Math.max(0, Math.min(insertAfterLine, state.lines.length - 1));
+  return { line, col: Math.max(0, Math.min(state.cursor.col, (state.lines[line] ?? '').length - 1)) };
+}
+
 /**
  * :[line]pu[t][!] [x] — 레지스터 내용을 항상 줄 단위로 줄 아래(`!` 는 위)에 삽입합니다.
  * `insertAfterLine` 이 -1 이면 `:0put` (맨 위). 커서는 마지막으로 넣은 줄의 첫 비공백 문자로 갑니다.
@@ -358,8 +364,7 @@ export function executeExPut(
   if (!clip || clip.content === undefined || clip.content === null) {
     // Vim ex_put: 레지스터를 보기 전에 커서를 주소의 줄로 옮기고 열은 check_cursor_col 로만 맞춥니다
     // (:0pu → 첫 줄, 열은 그대로; curswant 는 바뀌지 않음).
-    const line = Math.max(0, Math.min(insertAfterLine, state.lines.length - 1));
-    const col = Math.max(0, Math.min(state.cursor.col, (state.lines[line] ?? '').length - 1));
+    const { line, col } = putUndoCursor(state, insertAfterLine);
     // do_put 은 레지스터 검사 전에 u_save 하므로 빈 실행 취소 항목이 남습니다.
     return {
       ...pushUndoSnapshot({ ...state, cursor: { line, col } }), changeListHint: { kind: 'undoOnly', undoLine: line + 1 },
@@ -384,7 +389,8 @@ export function executeExPut(
   const lastText = newLines[lastLine] ?? '';
   const firstNonBlank = lastText.search(/\S/);
   return {
-    ...pushUndoSnapshot(state), changeListHint: { kind: 'at', line: idx, col: 0, undoLine: Math.max(0, insertAfterLine) + 1 },
+    // ex_put 은 커서를 주소의 줄로 옮긴 뒤(열은 그대로) do_put 이 u_save 하므로 실행 취소는 그 자리로 돌아옵니다 (:/pat/pu 뒤 u)
+    ...pushUndoSnapshot({ ...state, cursor: putUndoCursor(state, insertAfterLine) }), changeListHint: { kind: 'at', line: idx, col: 0, undoLine: Math.max(0, insertAfterLine) + 1 },
     lines: newLines,
     cursor: clampCursor(newLines, { line: lastLine, col: firstNonBlank >= 0 ? firstNonBlank : Math.max(0, lastText.length - 1) }, 'NORMAL'),
     mode: 'NORMAL',

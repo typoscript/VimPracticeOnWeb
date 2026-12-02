@@ -22442,5 +22442,1467 @@
       "mode": "n",
       "changelist": "0:0|1"
     }
+  },
+  {
+    "id": "ex-sub-count-from-range-end",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": ":%s/o/0/g 2<CR>",
+    "expected": {
+      "lines": [
+        "foo bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last f00 line"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-count-clamped",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": ":s/a/X/g 9<CR>",
+    "expected": {
+      "lines": [
+        "foo bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "lXst foo line"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-amp-flag-not-first",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/0/g&<CR>",
+    "expected": {
+      "lines": [
+        "foo bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-sub-gg-toggles-off",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/0/gg<CR>",
+    "expected": {
+      "lines": [
+        "f0o bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-n-cursor-first-nonblank",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 1,
+      "col": 9
+    },
+    "keys": ":%s/[aeiou]/X/n<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 4
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-sub-backslash-n-is-nul",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 1,
+      "col": 0
+    },
+    "keys": ":s/o/\\n/g<CR>",
+    "expected": {
+      "lines": [
+        "foo bar foo",
+        "baz f\u0000\u0000 qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-cr-cursor-last-piece",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":.,+1s/ /\\r/g<CR>",
+    "expected": {
+      "lines": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 5,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-tilde-is-raw",
+    "text": "abc abc",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/a/[&]/<CR>:s/b/~~/<CR>",
+    "expected": {
+      "lines": [
+        "[a][b][b]c abc"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-empty-pattern-last-search",
+    "text": "abc abc\nabc",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/a/X/<CR>/c<CR>:s//Y/<CR>",
+    "expected": {
+      "lines": [
+        "XbY abc",
+        "abc"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-tilde-skips-expr",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/X/<CR>:s/e/\\=1/<CR>:s/t/~/<CR>",
+    "expected": {
+      "lines": [
+        "Xn1 Xwo three",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-sub-amp-amp-keeps-flags",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/0/g<CR>j:&&<CR>",
+    "expected": {
+      "lines": [
+        "f00 bar f00",
+        "baz f00 qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "ex-sub-tilde-cmd-last-search",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/0/<CR>/a<CR>:~<CR>",
+    "expected": {
+      "lines": [
+        "f0o b0r foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-g-amp-uses-last-search",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/0/g<CR>/a<CR>g&",
+    "expected": {
+      "lines": [
+        "f00 b0r f00",
+        "b0z foo qux",
+        "Foo BAR",
+        "l0st foo line"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-amp-keeps-search-pattern",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/o/0/<CR>/a<CR>j&n",
+    "expected": {
+      "lines": [
+        "f0o bar foo",
+        "baz f0o qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "ex-sub-flag-error-keeps-flags",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 1,
+      "col": 0
+    },
+    "keys": ":$-1,$s/z/~/g&<CR>/\\v(o|a)<CR>g&",
+    "expected": {
+      "lines": [
+        "f br f",
+        "bz f qux",
+        "F BAR",
+        "lst f line"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-addr-pattern-from-next-line",
+    "text": "The quick brown fox. It jumps over\nthe lazy dog! Then it rests.\n\nAnother paragraph here.",
+    "cursor": {
+      "row": 1,
+      "col": 8
+    },
+    "keys": ":/e/d<CR>",
+    "expected": {
+      "lines": [
+        "The quick brown fox. It jumps over",
+        "the lazy dog! Then it rests.",
+        ""
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "Another paragraph here.\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "ex-addr-pattern-nowrapscan",
+    "text": "The quick brown fox. It jumps over\nthe lazy dog! Then it rests.\n\nAnother paragraph here.",
+    "cursor": {
+      "row": 3,
+      "col": 2
+    },
+    "keys": ":/e/d<CR>",
+    "options": "nows",
+    "expected": {
+      "lines": [
+        "The quick brown fox. It jumps over",
+        "the lazy dog! Then it rests.",
+        "",
+        "Another paragraph here."
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-addr-pattern-copy-dest",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": ":2t/e/<CR>",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "    deeper (nested) item",
+        "  back to one",
+        "last_word_here end",
+        "    deeper (nested) item"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "4:0|1"
+    }
+  },
+  {
+    "id": "ex-addr-comma-relative-to-cursor",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": ":1,+1d<CR>",
+    "expected": {
+      "lines": [
+        ""
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "one two three\nfour five six\nseven eight nine\nten\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-addr-semicolon-cursor-on-error",
+    "text": "alpha beta gamma\nfoo.bar(baz, \"qux\")\n{ key: 'value', n: 7 }\n",
+    "cursor": {
+      "row": 2,
+      "col": 8
+    },
+    "keys": ":1;/e/s/^/X/g&<CR>",
+    "expected": {
+      "lines": [
+        "alpha beta gamma",
+        "foo.bar(baz, \"qux\")",
+        "{ key: 'value', n: 7 }",
+        ""
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 8
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-addr-pattern-resets-curswant",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 1,
+      "col": 21
+    },
+    "keys": ":/e/<<CR>k",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "    deeper (nested) item",
+        "back to one",
+        "last_word_here end"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "ex-addr-pattern-sets-search",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":/i/d<CR>n",
+    "expected": {
+      "lines": [
+        "one two three",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 7
+      },
+      "reg": "four five six\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "ex-visual-marks-after-visual",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "Vj<Esc>G:'<,'>d<CR>",
+    "expected": {
+      "lines": [
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "one two three\nfour five six\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-visual-colon-esc-start",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": "vjl:<Esc>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-visual-colon-esc-cursor-first",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 1,
+      "col": 3
+    },
+    "keys": "vkh:<Esc>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-visual-line-colon-t",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 1,
+      "col": 3
+    },
+    "keys": "V:t$<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st",
+        "    ijklmnop"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "4:0|1"
+    }
+  },
+  {
+    "id": "ex-visual-line-colon-t-up",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 1,
+      "col": 3
+    },
+    "keys": "Vk:t$<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st",
+        "abcdefgh",
+        "    ijklmnop"
+      ],
+      "cursor": {
+        "row": 5,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "4:0|1"
+    }
+  },
+  {
+    "id": "ex-visual-colon-no-match",
+    "text": "function greet(name) {\n  return \"Hello, \" + name;\n}\n\nconst x = [1, 2, 3];",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": "vjl:s/o/0/g<CR>",
+    "expected": {
+      "lines": [
+        "function greet(name) {",
+        "  return \"Hello, \" + name;",
+        "}",
+        "",
+        "const x = [1, 2, 3];"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-shift-left-unchanged-keeps-col",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 0,
+      "col": 5
+    },
+    "keys": ":<<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 5
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-shift-left-range-cols",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 0,
+      "col": 5
+    },
+    "keys": ":.,+1<<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "  ijklmnop",
+        "  qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-shift-left-last-unchanged",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": ":.,+1<<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "ex-shift-first-line-keeps-col",
+    "text": "abcdefgh\n    ijklmnop\n  qr\nst",
+    "cursor": {
+      "row": 1,
+      "col": 7
+    },
+    "keys": ":1<<CR>",
+    "expected": {
+      "lines": [
+        "abcdefgh",
+        "    ijklmnop",
+        "  qr",
+        "st"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 7
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-search-chain",
+    "text": "<div class=\"a\"><span>text</span></div>\nplain 0x1f 007 -3 words",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": "/o/;/a/<CR>",
+    "expected": {
+      "lines": [
+        "<div class=\"a\"><span>text</span></div>",
+        "plain 0x1f 007 -3 words"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 7
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-search-chain-fails-restores",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 2,
+      "col": 6
+    },
+    "keys": "/o/;/a/<CR>",
+    "expected": {
+      "lines": [
+        "one two three",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 6
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-search-begin-offset-crosses-line",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 1,
+      "col": 2
+    },
+    "keys": "?o?b+2<CR>",
+    "expected": {
+      "lines": [
+        "foo bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-search-end-offset-crosses-line",
+    "text": "foo xoo\nend",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "/xo/e+2<CR>",
+    "expected": {
+      "lines": [
+        "foo xoo",
+        "end"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-search-line-offset-col0",
+    "text": "xx\n  ab\n  cd",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "/a/+1<CR>",
+    "expected": {
+      "lines": [
+        "xx",
+        "  ab",
+        "  cd"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-search-empty-reuses-offset",
+    "text": "foo xoo\nend;\n  return",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "/o/e+1<CR>/<CR>",
+    "expected": {
+      "lines": [
+        "foo xoo",
+        "end;",
+        "  return"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-let-search-register-forward",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 1,
+      "col": 8
+    },
+    "keys": "?e?s-1<CR>:let @/ = \"o\"<CR>n",
+    "expected": {
+      "lines": [
+        "one two three",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-insert-ctrl-v-decimal",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 1,
+      "col": 4
+    },
+    "keys": "i<C-v>065<Esc>",
+    "expected": {
+      "lines": [
+        "foo bar foo",
+        "baz Afoo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 4
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:4|1"
+    }
+  },
+  {
+    "id": "ex-insert-ctrl-v-decimal-early-end",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "ix<C-v>9z<Esc>",
+    "expected": {
+      "lines": [
+        "x\tzfoo bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:2|1"
+    }
+  },
+  {
+    "id": "ex-insert-ctrl-v-octal",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 2
+    },
+    "keys": "a<C-v>o101<Esc>",
+    "expected": {
+      "lines": [
+        "fooA bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:3|1"
+    }
+  },
+  {
+    "id": "ex-insert-ctrl-v-hex2",
+    "text": "foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line",
+    "cursor": {
+      "row": 0,
+      "col": 2
+    },
+    "keys": "a<C-v>x41<Esc>",
+    "expected": {
+      "lines": [
+        "fooA bar foo",
+        "baz foo qux",
+        "Foo BAR",
+        "last foo line"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:3|1"
+    }
+  },
+  {
+    "id": "ex-insert-ctrl-v-u-space-not-eaten",
+    "text": "z",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "i<C-v>u41 b<C-v>65 c<Esc>",
+    "expected": {
+      "lines": [
+        "A bA cz"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 5
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:3|1"
+    }
+  },
+  {
+    "id": "ex-insert-tab-to-next-tabstop",
+    "text": "The quick brown fox. It jumps over\nthe lazy dog! Then it rests.\n\nAnother paragraph here.",
+    "cursor": {
+      "row": 0,
+      "col": 14
+    },
+    "keys": "a<Tab><Esc>",
+    "expected": {
+      "lines": [
+        "The quick brown  fox. It jumps over",
+        "the lazy dog! Then it rests.",
+        "",
+        "Another paragraph here."
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 15
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:15|1"
+    }
+  },
+  {
+    "id": "ex-sub-word-start-latin1",
+    "text": "écat",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": ":s/\\<\\w/X/e<CR>",
+    "expected": {
+      "lines": [
+        "écat"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "ex-insert-I-formfeed-not-blank",
+    "text": "\fabc",
+    "cursor": {
+      "row": 0,
+      "col": 2
+    },
+    "keys": "IX<Esc>",
+    "expected": {
+      "lines": [
+        "X\fabc"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-let-unnamed-register",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": ":let @\" = \"q\"<CR>p",
+    "expected": {
+      "lines": [
+        "one tqwo three",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 5
+      },
+      "reg": "q",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:5|1"
+    }
+  },
+  {
+    "id": "ex-let-linked-register-updates-unnamed",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": "\"ayy:let @a = \"zz\"<CR>p",
+    "expected": {
+      "lines": [
+        "one tzzwo three",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 6
+      },
+      "reg": "zz",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:5|1"
+    }
+  },
+  {
+    "id": "ex-let-register-trailing-nl-linewise",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": ":let @a = \"x\\n\"<CR>\"ap",
+    "expected": {
+      "lines": [
+        "one two three",
+        "x",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "ex-let-append-linewise-becomes-charwise",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": "\"ayy:let @a .= \"!\"<CR>\"ap",
+    "expected": {
+      "lines": [
+        "one tone two three",
+        "!wo three",
+        "four five six",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 5
+      },
+      "reg": "one two three\n!",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:5|1"
+    }
+  },
+  {
+    "id": "ex-named-linewise-delete-fills-1",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "\"add\"1p",
+    "expected": {
+      "lines": [
+        "four five six",
+        "one two three",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "one two three\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "ex-named-delete-unnamed-points-1",
+    "text": "one two three\nfour five six\nseven eight nine\nten",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "\"add:let @a = \"z\"<CR>p",
+    "expected": {
+      "lines": [
+        "four five six",
+        "one two three",
+        "seven eight nine",
+        "ten"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "one two three\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "ex-execute-linewise-register",
+    "text": "x\nb\n\n\n\nc",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "\"ayy@a",
+    "expected": {
+      "lines": [
+        "",
+        "b",
+        "",
+        "",
+        "",
+        "c"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "x",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-visual-dollar-percent",
+    "text": "function greet(name) {\n  return \"Hello, \" + name;\n}\n\nconst x = [1, 2, 3];",
+    "cursor": {
+      "row": 0,
+      "col": 20
+    },
+    "keys": "V$%>",
+    "expected": {
+      "lines": [
+        "  function greet(name) {",
+        "    return \"Hello, \" + name;",
+        "  }",
+        "",
+        "const x = [1, 2, 3];"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-d-mark-linewise-curswant",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 2,
+      "col": 3
+    },
+    "keys": "mad'a",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "    deeper (nested) item",
+        "last_word_here end"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 3
+      },
+      "reg": "  back to one\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "ex-d-mark-up-undo-cursor",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 1,
+      "col": 3
+    },
+    "keys": "kmajjd'au",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "    deeper (nested) item",
+        "  back to one",
+        "last_word_here end"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 2
+      },
+      "reg": "  indented line one\n    deeper (nested) item\n  back to one\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "ex-dk-undo-cursor",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 3,
+      "col": 6
+    },
+    "keys": "dku",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "    deeper (nested) item",
+        "  back to one",
+        "last_word_here end"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 6
+      },
+      "reg": "  back to one\nlast_word_here end\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "ex-pattern-put-undo-cursor",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 0,
+      "col": 1
+    },
+    "keys": ":1,2y a<CR>:/e/pu a<CR>u",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "    deeper (nested) item",
+        "  back to one",
+        "last_word_here end"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "  indented line one\n    deeper (nested) item\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
   }
 ]

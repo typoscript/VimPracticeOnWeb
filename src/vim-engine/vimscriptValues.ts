@@ -322,8 +322,9 @@ export function readRegister(state: VimEditorState, reg: string): string {
   if (reg === '/') return state.lastSearchQuery ?? '';
   const key = reg === '"' ? '"' : reg.toLowerCase();
   const entry = state.registers?.[key];
-  if (entry) return registerEntryText(entry);
-  if (key === '"') return state.clipboard?.content ?? '';
+  // getreg()·@a 는 줄 단위 레지스터 끝에 줄바꿈을 붙입니다
+  if (entry) return registerEntryText(entry) + (entry.type === 'line' ? '\n' : '');
+  if (key === '"') return (state.clipboard?.content ?? '') + (state.clipboard?.type === 'line' ? '\n' : '');
   if ((key === '+' || key === '*') && state.systemClipboard !== undefined) return state.systemClipboard;
   return '';
 }

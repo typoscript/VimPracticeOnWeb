@@ -232,6 +232,8 @@ export const EN_MESSAGES: Record<string, string> = {
   "E477: ! 를 사용할 수 없는 명령입니다: {name}": "E477: No ! allowed: {name}",
   "E481: 범위를 지정할 수 없는 명령입니다: {name}": "E481: No range allowed: {name}",
   "E488: 불필요한 인자가 있습니다: {args}": "E488: Trailing characters: {args}",
+  "E939: 양수 카운트가 필요합니다": "E939: Positive count required",
+  "E493: 거꾸로 된 범위입니다": "E493: Backwards range given",
   "E471: 인자가 필요합니다: {name}": "E471: Argument required: {name}",
   "E35: 이전 정규식이 없습니다": "E35: No previous regular expression",
   "E486: 패턴을 찾을 수 없습니다: {lastSearchQuery}": "E486: Pattern not found: {lastSearchQuery}",

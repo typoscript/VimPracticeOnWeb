@@ -38,6 +38,9 @@ const TH = '<div class="a"><span>text</span></div>\nplain 0x1f 007 -3 words';
 const TC = 'aaaa bbbb cccc\ndddd eeee ffff\ngggg hhhh\niiii\njjjj';
 const TT = '\tab\tcd\n\tef gh\nij';
 const TP = '<p>a <i>b</i> c</p>\n<a href="#">link</a> <br/>\nx < y > z';
+const TX1 = 'foo bar foo\nbaz foo qux\nFoo BAR\nlast foo line';
+const TX2 = 'one two three\nfour five six\nseven eight nine\nten';
+const TX3 = 'abcdefgh\n    ijklmnop\n  qr\nst';
 const TU = '<ul>\n  <li>one <b>two</b></li>\n  <li class="x">three</li>\n</ul>';
 
 const CASES: Case[] = [
@@ -1086,6 +1089,73 @@ const CASES: Case[] = [
   { id: 'lockmarks-bracket-marks', text: TM, cursor: { row: 0, col: 2 }, keys: '3Gx4G:lockmarks s/d/D/<CR>`[x' },
   { id: 'lockmarks-normal', text: TM, cursor: { row: 0, col: 0 }, keys: "4Gma:lockmarks normal! ggdd<CR>'ax" },
   { id: 'lockmarks-visual', text: TM, cursor: { row: 0, col: 0 }, keys: '4GggVj<Esc>G:lockmarks 1,3d<CR>gvd' },
+  // --profile ex: :s 플래그·count·특수 치환 (do_sub)
+  { id: 'ex-sub-count-from-range-end', text: TX1, cursor: { row: 0, col: 4 }, keys: ':%s/o/0/g 2<CR>' },
+  { id: 'ex-sub-count-clamped', text: TX1, cursor: { row: 2, col: 1 }, keys: ':s/a/X/g 9<CR>' },
+  { id: 'ex-sub-amp-flag-not-first', text: TX1, cursor: { row: 0, col: 0 }, keys: ':s/o/0/g&<CR>' },
+  { id: 'ex-sub-gg-toggles-off', text: TX1, cursor: { row: 0, col: 0 }, keys: ':s/o/0/gg<CR>' },
+  { id: 'ex-sub-n-cursor-first-nonblank', text: TX3, cursor: { row: 1, col: 9 }, keys: ':%s/[aeiou]/X/n<CR>' },
+  { id: 'ex-sub-backslash-n-is-nul', text: TX1, cursor: { row: 1, col: 0 }, keys: ':s/o/\\n/g<CR>' },
+  { id: 'ex-sub-cr-cursor-last-piece', text: TX2, cursor: { row: 0, col: 0 }, keys: ':.,+1s/ /\\r/g<CR>' },
+  { id: 'ex-sub-tilde-is-raw', text: 'abc abc', cursor: { row: 0, col: 0 }, keys: ':s/a/[&]/<CR>:s/b/~~/<CR>' },
+  { id: 'ex-sub-empty-pattern-last-search', text: 'abc abc\nabc', cursor: { row: 0, col: 0 }, keys: ':s/a/X/<CR>/c<CR>:s//Y/<CR>' },
+  { id: 'ex-sub-tilde-skips-expr', text: TX2, cursor: { row: 0, col: 0 }, keys: ':s/o/X/<CR>:s/e/\\=1/<CR>:s/t/~/<CR>' },
+  { id: 'ex-sub-amp-amp-keeps-flags', text: TX1, cursor: { row: 0, col: 0 }, keys: ':s/o/0/g<CR>j:&&<CR>' },
+  { id: 'ex-sub-tilde-cmd-last-search', text: TX1, cursor: { row: 0, col: 0 }, keys: ':s/o/0/<CR>/a<CR>:~<CR>' },
+  { id: 'ex-g-amp-uses-last-search', text: TX1, cursor: { row: 0, col: 0 }, keys: ':s/o/0/g<CR>/a<CR>g&' },
+  { id: 'ex-amp-keeps-search-pattern', text: TX1, cursor: { row: 0, col: 0 }, keys: ':s/o/0/<CR>/a<CR>j&n' },
+  { id: 'ex-sub-flag-error-keeps-flags', text: TX1, cursor: { row: 1, col: 0 }, keys: ':$-1,$s/z/~/g&<CR>/\\v(o|a)<CR>g&' },
+  // Ex 주소: /pat/ 는 다음 줄부터, nowrapscan, `,` 뒤는 커서 기준, `;` 는 커서를 옮김
+  { id: 'ex-addr-pattern-from-next-line', text: TQ, cursor: { row: 1, col: 8 }, keys: ':/e/d<CR>' },
+  { id: 'ex-addr-pattern-nowrapscan', text: TQ, cursor: { row: 3, col: 2 }, keys: ':/e/d<CR>', options: 'nows' },
+  { id: 'ex-addr-pattern-copy-dest', text: T3, cursor: { row: 2, col: 1 }, keys: ':2t/e/<CR>' },
+  { id: 'ex-addr-comma-relative-to-cursor', text: TX2, cursor: { row: 2, col: 0 }, keys: ':1,+1d<CR>' },
+  { id: 'ex-addr-semicolon-cursor-on-error', text: T2, cursor: { row: 2, col: 8 }, keys: ':1;/e/s/^/X/g&<CR>' },
+  { id: 'ex-addr-pattern-resets-curswant', text: T3, cursor: { row: 1, col: 21 }, keys: ':/e/<<CR>k' },
+  { id: 'ex-addr-pattern-sets-search', text: TX2, cursor: { row: 0, col: 0 }, keys: ':/i/d<CR>n' },
+  { id: 'ex-visual-marks-after-visual', text: TX2, cursor: { row: 0, col: 0 }, keys: 'Vj<Esc>G:\'<,\'>d<CR>' },
+  // 비주얼 `:` 는 OP_COLON: 커서를 연산 시작으로
+  { id: 'ex-visual-colon-esc-start', text: TX3, cursor: { row: 0, col: 3 }, keys: 'vjl:<Esc>' },
+  { id: 'ex-visual-colon-esc-cursor-first', text: TX3, cursor: { row: 1, col: 3 }, keys: 'vkh:<Esc>' },
+  { id: 'ex-visual-line-colon-t', text: TX3, cursor: { row: 1, col: 3 }, keys: 'V:t$<CR>' },
+  { id: 'ex-visual-line-colon-t-up', text: TX3, cursor: { row: 1, col: 3 }, keys: 'Vk:t$<CR>' },
+  { id: 'ex-visual-colon-no-match', text: TF, cursor: { row: 2, col: 0 }, keys: 'vjl:s/o/0/g<CR>' },
+  // :> / :< 커서 (op_shift: 들여쓰기가 바뀐 줄에서만 열이 바뀜)
+  { id: 'ex-shift-left-unchanged-keeps-col', text: TX3, cursor: { row: 0, col: 5 }, keys: ':<<CR>' },
+  { id: 'ex-shift-left-range-cols', text: TX3, cursor: { row: 0, col: 5 }, keys: ':.,+1<<CR>' },
+  { id: 'ex-shift-left-last-unchanged', text: TX3, cursor: { row: 2, col: 1 }, keys: ':.,+1<<CR>' },
+  { id: 'ex-shift-first-line-keeps-col', text: TX3, cursor: { row: 1, col: 7 }, keys: ':1<<CR>' },
+  // 검색 오프셋
+  { id: 'ex-search-chain', text: TH, cursor: { row: 0, col: 4 }, keys: '/o/;/a/<CR>' },
+  { id: 'ex-search-chain-fails-restores', text: TX2, cursor: { row: 2, col: 6 }, keys: '/o/;/a/<CR>' },
+  { id: 'ex-search-begin-offset-crosses-line', text: TX1, cursor: { row: 1, col: 2 }, keys: '?o?b+2<CR>' },
+  { id: 'ex-search-end-offset-crosses-line', text: 'foo xoo\nend', cursor: { row: 0, col: 0 }, keys: '/xo/e+2<CR>' },
+  { id: 'ex-search-line-offset-col0', text: 'xx\n  ab\n  cd', cursor: { row: 0, col: 0 }, keys: '/a/+1<CR>' },
+  { id: 'ex-search-empty-reuses-offset', text: 'foo xoo\nend;\n  return', cursor: { row: 0, col: 0 }, keys: '/o/e+1<CR>/<CR>' },
+  { id: 'ex-let-search-register-forward', text: TX2, cursor: { row: 1, col: 8 }, keys: '?e?s-1<CR>:let @/ = "o"<CR>n' },
+  // 입력 모드 Ctrl-v 숫자·Tab
+  { id: 'ex-insert-ctrl-v-decimal', text: TX1, cursor: { row: 1, col: 4 }, keys: 'i<C-v>065<Esc>' },
+  { id: 'ex-insert-ctrl-v-decimal-early-end', text: TX1, cursor: { row: 0, col: 0 }, keys: 'ix<C-v>9z<Esc>' },
+  { id: 'ex-insert-ctrl-v-octal', text: TX1, cursor: { row: 0, col: 2 }, keys: 'a<C-v>o101<Esc>' },
+  { id: 'ex-insert-ctrl-v-hex2', text: TX1, cursor: { row: 0, col: 2 }, keys: 'a<C-v>x41<Esc>' },
+  { id: 'ex-insert-ctrl-v-u-space-not-eaten', text: 'z', cursor: { row: 0, col: 0 }, keys: 'i<C-v>u41 b<C-v>65 c<Esc>' },
+  { id: 'ex-insert-tab-to-next-tabstop', text: TQ, cursor: { row: 0, col: 14 }, keys: 'a<Tab><Esc>' },
+  { id: 'ex-sub-word-start-latin1', text: 'écat', cursor: { row: 0, col: 0 }, keys: ':s/\\<\\w/X/e<CR>' },
+  { id: 'ex-insert-I-formfeed-not-blank', text: '\fabc', cursor: { row: 0, col: 2 }, keys: 'IX<Esc>' },
+  // 레지스터: :let @x, 이름 있는 줄 단위 삭제의 "1, 줄 단위 레지스터 실행
+  { id: 'ex-let-unnamed-register', text: TX2, cursor: { row: 0, col: 4 }, keys: ':let @" = "q"<CR>p' },
+  { id: 'ex-let-linked-register-updates-unnamed', text: TX2, cursor: { row: 0, col: 4 }, keys: '"ayy:let @a = "zz"<CR>p' },
+  { id: 'ex-let-register-trailing-nl-linewise', text: TX2, cursor: { row: 0, col: 4 }, keys: ':let @a = "x\\n"<CR>"ap' },
+  { id: 'ex-let-append-linewise-becomes-charwise', text: TX2, cursor: { row: 0, col: 4 }, keys: '"ayy:let @a .= "!"<CR>"ap' },
+  { id: 'ex-named-linewise-delete-fills-1', text: TX2, cursor: { row: 0, col: 0 }, keys: '"add"1p' },
+  { id: 'ex-named-delete-unnamed-points-1', text: TX2, cursor: { row: 0, col: 0 }, keys: '"add:let @a = "z"<CR>p' },
+  { id: 'ex-execute-linewise-register', text: 'x\nb\n\n\n\nc', cursor: { row: 0, col: 0 }, keys: '"ayy@a' },
+  // 그 밖
+  { id: 'ex-visual-dollar-percent', text: TF, cursor: { row: 0, col: 20 }, keys: 'V$%>' },
+  { id: 'ex-d-mark-linewise-curswant', text: T3, cursor: { row: 2, col: 3 }, keys: "mad'a" },
+  { id: 'ex-d-mark-up-undo-cursor', text: T3, cursor: { row: 1, col: 3 }, keys: "kmajjd'au" },
+  { id: 'ex-dk-undo-cursor', text: T3, cursor: { row: 3, col: 6 }, keys: 'dku' },
+  { id: 'ex-pattern-put-undo-cursor', text: T3, cursor: { row: 0, col: 1 }, keys: ':1,2y a<CR>:/e/pu a<CR>u' },
 ];
 
 const LUA = `

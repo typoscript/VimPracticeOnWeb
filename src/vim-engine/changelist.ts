@@ -362,7 +362,7 @@ function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string)
     // 입력 모드 Ctrl-t / Ctrl-d (change_indent): 들여쓰기를 바꾼 줄의 0열
     applyHunk(w, ctx, hunks[0], hunks[0].newStart, false);
     noteChange(w, hunks[0].newStart, 0);
-  } else if (typedRun && (typedRun === prev.insertTypedRun || (prev.mode === 'INSERT' && prev.insertRegisterPending)) && hunks.length === 1 && hunks[0].oldCount === 1 && hunks[0].newCount === 1) {
+  } else if (typedRun && (typedRun === prev.insertTypedRun || (prev.mode === 'INSERT' && (prev.insertRegisterPending || prev.literalNextPending))) && hunks.length === 1 && hunks[0].oldCount === 1 && hunks[0].newCount === 1) {
     // 이어 친 글자: Vim 은 묶음 전체를 첫 글자 자리에 한 번에 넣습니다
     noteChange(w, typedRun.line, typedRun.col);
   } else if (!hint && hunks.length === 1 && hunks[0].newCount === 0 && isLinewiseChange(prev, next)) {
@@ -610,6 +610,8 @@ function trackTypedRun(prev: VimEditorState, next: VimEditorState, key?: string)
     const brk = Math.max(text.slice(0, -1).lastIndexOf('0'), text.slice(0, -1).lastIndexOf('^'));
     return { line, col: start + brk + 1 };
   }
+  const literal = literalRun(prev, next);
+  if (literal) return literal;
   const typing = prev.mode === 'INSERT' && next.mode === 'INSERT' && key !== undefined && key.length === 1 && !prev.insertRegisterPending;
   if (!typing || next.lines === prev.lines) return undefined;
   const run = prev.insertTypedRun;
@@ -617,6 +619,20 @@ function trackTypedRun(prev: VimEditorState, next: VimEditorState, key?: string)
   const afterBreak = /[0^]/.test((prev.lines[prev.cursor.line] ?? '')[prev.cursor.col - 1] ?? '');
   if (run && !run.closed && run.line === next.cursor.line && !(afterBreak && prev.cursor.col - 1 >= run.col)) return run;
   return { line: prev.cursor.line, col: prev.cursor.col };
+}
+
+/**
+ * Ctrl-v 로 넣은 글자(insert_special → insertchar): 보통 글자면 뒤이어 친 글자와 한 묶음, Tab 같은 제어 글자·0·^·DEL 이상(ISSPECIAL)은
+ * 따로 넣어 다음 글자가 새 묶음입니다. 숫자 입력을 끝낸 글자(`<C-v>9z` 의 z)는 바로 이어서 들어갑니다.
+ */
+function literalRun(prev: VimEditorState, next: VimEditorState): VimEditorState['insertTypedRun'] | null {
+  if (!prev.literalNextPending || next.literalNextPending || prev.mode !== 'INSERT' || next.mode !== 'INSERT') return null;
+  if (next.lines === prev.lines || next.cursor.line !== prev.cursor.line || next.cursor.col <= prev.cursor.col) return null;
+  const line = prev.cursor.line;
+  const col = prev.cursor.col;
+  const ch = (next.lines[line] ?? '')[col] ?? '';
+  if (!/^[\x00-\x1f0^]$/.test(ch) && ch.charCodeAt(0) < 0x7f) return { line, col };
+  return next.cursor.col > col + 1 ? { line, col: col + 1 } : { line, col, closed: true };
 }
 
 /** `g;` / `g,` (Vim nv_pcmark → get_changelist): count 만큼 이동, 끝을 넘으면 처음·마지막 항목에서 멈춥니다. */

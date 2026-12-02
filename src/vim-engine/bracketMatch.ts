@@ -121,7 +121,8 @@ export function findMatchingBracket(
   if (commentMatch !== undefined) return commentMatch;
 
   const currentLine = lines[cursor.line] ?? '';
-  let bracketCol = cursor.col;
+  // Vim findmatchlimit: 줄 끝 다음 칸(NUL, 비주얼 `$` 뒤)이면 마지막 글자부터 봅니다
+  let bracketCol = cursor.col >= currentLine.length && currentLine.length > 0 ? currentLine.length - 1 : cursor.col;
   let targetBracket = currentLine[bracketCol];
 
   // 커서 위치가 괄호가 아니라면, 현재 줄에서 커서 이후의 첫 괄호를 탐색

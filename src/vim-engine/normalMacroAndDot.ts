@@ -100,13 +100,14 @@ function replayMacroRegisterRaw(
   }
 
   const regEntry = state.registers?.[targetReg];
-  if (!regEntry || !regEntry.content) {
+  if (!regEntry || (!regEntry.content && regEntry.type !== 'line')) {
     return { ...state, pendingKeys: undefined, lastPlayedMacro: targetReg };
   }
 
+  // Vim do_execreg: 줄 단위 레지스터는 마지막 줄 뒤에도 줄바꿈(Enter)을 넣습니다.
   const macroKeys = Array.isArray(regEntry.content)
     ? regEntry.content
-    : registerTextToKeys(regEntry.content); // Vim: 실제 ESC 글자만 Esc 이고, 손으로 친 `<Esc>` 는 글자 그대로 입력합니다.
+    : registerTextToKeys(regEntry.content + (regEntry.type === 'line' ? '\n' : '')); // Vim: 실제 ESC 글자만 Esc 이고, 손으로 친 `<Esc>` 는 글자 그대로 입력합니다.
   let curState: VimEditorState = { ...state, pendingKeys: undefined, lastPlayedMacro: targetReg };
 
   if (macroDepth === 0) macroReplayKeysLeft = MAX_MACRO_REPLAY_KEYS;

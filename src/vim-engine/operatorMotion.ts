@@ -4,6 +4,7 @@ import { clampCursor, getFirstNonBlankCol } from './cursor';
 import { getOptions, parseWhichwrapFlags } from './setOptionsCore';
 import { findParagraphTarget } from './advancedMotions';
 import { pushUndoSnapshot } from './operators';
+import { pushUndoSnapshotAt } from './undoHistory';
 import { moveToFirstNonBlank, moveToPrevWord, moveToPrevWORD } from './motions';
 import { EXTRA_MOTION_KEYS, evaluateExtraMotion } from './extraMotions';
 
@@ -233,6 +234,17 @@ export function applyOperatorToMotionRange(
 }
 
 /**
+ * 줄 단위 모션(`'a` 처럼 목적지가 첫 비공백인 모션)의 범위에 연산자를 적용합니다. 위로 가면 복사 뒤 커서는 목적지 첫 비공백입니다.
+ */
+export function applyLinewiseMotionRange(state: VimEditorState, op: Operator, targetLine: number): VimEditorState {
+  const from = state.cursor.line;
+  const up = targetLine < from;
+  const targetCol = getFirstNonBlankCol(state.lines[targetLine] ?? '');
+  const targetFirst = up || (targetLine === from && targetCol < state.cursor.col);
+  return applyLinewise(state, op, Math.min(from, targetLine), Math.max(from, targetLine), false, up ? targetCol : undefined, targetFirst ? { line: targetLine, col: targetCol } : undefined);
+}
+
+/**
  * 배타적 모션 범위에 연산자를 적용합니다 (:help exclusive-linewise).
  * 끝이 다음 줄 첫 칸이고 시작이 그 줄의 첫 비공백 이전이면 줄 단위가 되고,
  * 아니면 applyCharwise 가 끝을 이전 줄 끝으로 옮깁니다.
@@ -256,7 +268,9 @@ function applyLinewise(
   endLine: number,
   endAdjusted = false,
   /** 위로 가는 모션(k, gg)의 목적지 열: 복사 뒤 커서는 연산 시작(oap->start)인 그 자리입니다 */
-  upCol?: number
+  upCol?: number,
+  /** 삭제의 실행 취소 커서(oap->start)를 직접 정할 때 */
+  undoAt?: CursorPosition
 ): VimEditorState {
   const content = state.lines.slice(startLine, endLine + 1).join('\n');
   const clipboard = { type: 'line' as const, content };
@@ -274,7 +288,11 @@ function applyLinewise(
     };
   }
 
-  const stateWithSnapshot = pushUndoSnapshot(state);
+  // Vim op_delete: 위로 가는 모션(dk, d'a, dgg)은 커서를 연산 시작(oap->start)으로 옮긴 뒤 u_save 하므로 실행 취소는 그 자리로 돌아옵니다.
+  const stateWithSnapshot =
+    op === 'd' && (undoAt || (startLine < state.cursor.line && upCol !== undefined))
+      ? pushUndoSnapshotAt(state, clampCursor(state.lines, undoAt ?? { line: startLine, col: upCol ?? 0 }, 'NORMAL'))
+      : pushUndoSnapshot(state);
   const before = state.lines.slice(0, startLine);
   const after = state.lines.slice(endLine + 1);
 

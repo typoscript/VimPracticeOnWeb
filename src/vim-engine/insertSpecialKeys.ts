@@ -42,8 +42,28 @@ function insertLiteralChar(
   };
 }
 
+/** Vim get_literal 의 숫자 입력 방식: 접두 글자·최대 자릿수·진법 */
+const LITERAL_KINDS = {
+  hex4: { prefix: 'u', max: 4, radix: 16, digit: /^[0-9a-fA-F]$/ },
+  hex8: { prefix: 'U', max: 8, radix: 16, digit: /^[0-9a-fA-F]$/ },
+  hex2: { prefix: 'x', max: 2, radix: 16, digit: /^[0-9a-fA-F]$/ },
+  oct: { prefix: 'o', max: 3, radix: 8, digit: /^[0-7]$/ },
+  dec: { prefix: '', max: 3, radix: 10, digit: /^[0-9]$/ },
+} as const;
+type LiteralKind = keyof typeof LITERAL_KINDS;
+
+/** 입력한 숫자를 글자로 (u/U 가 아니면 Vim 처럼 255 로 자름, 잘못된 코드 포인트는 null) */
+function decodeLiteralDigits(kind: LiteralKind, digits: string): string | null {
+  if (!digits) return null;
+  let cp = parseInt(digits, LITERAL_KINDS[kind].radix);
+  if (kind !== 'hex4' && kind !== 'hex8') cp = Math.min(cp, 255);
+  if (Number.isNaN(cp) || cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return null;
+  return String.fromCodePoint(cp);
+}
+
 /**
- * Ctrl+v 리터럴 삽입 및 uXXXX / UXXXXXXXX 유니코드 16진수 코드 포인트 입력
+ * Ctrl+v 리터럴 삽입과 숫자 코드 입력 (Vim get_literal): `065`(10진 3자리), `o101`(8진), `x41`(16진 2자리),
+ * `uXXXX`, `UXXXXXXXX`. 자릿수가 차기 전에 숫자가 아닌 키가 오면 거기까지로 글자를 넣고 그 키는 이어서 처리합니다.
  */
 export function handleInsertLiteralNext(
   state: VimEditorState,
@@ -53,29 +73,17 @@ export function handleInsertLiteralNext(
   if (state.literalNextPending) {
     if (typeof state.literalNextPending === 'object') {
       const { kind, digits } = state.literalNextPending;
-      const prefixKey = kind === 'hex4' ? 'u' : 'U';
-      const maxLen = kind === 'hex4' ? 4 : 8;
-      const decodeHex = (): string | null => {
-        if (!digits) return null;
-        const cp = parseInt(digits, 16);
-        if (Number.isNaN(cp) || cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
-          return null;
-        }
-        return String.fromCodePoint(cp);
-      };
+      const spec = LITERAL_KINDS[kind];
+      const prefixKeys = spec.prefix ? [spec.prefix] : [];
 
-      if (/^[0-9a-fA-F]$/.test(key)) {
+      if (spec.digit.test(key)) {
         const nextDigits = digits + key;
-        if (nextDigits.length >= maxLen) {
-          const cp = parseInt(nextDigits, 16);
-          const ch =
-            !Number.isNaN(cp) && cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff)
-              ? String.fromCodePoint(cp)
-              : '';
+        if (nextDigits.length >= spec.max) {
+          const ch = decodeLiteralDigits(kind, nextDigits);
           return {
             handled: true,
             state: ch
-              ? insertLiteralChar(state, ch, ['Ctrl-v', prefixKey, ...nextDigits], isReplayingDot)
+              ? insertLiteralChar(state, ch, ['Ctrl-v', ...prefixKeys, ...nextDigits], isReplayingDot)
               : { ...state, literalNextPending: undefined },
           };
         }
@@ -88,20 +96,17 @@ export function handleInsertLiteralNext(
         };
       }
 
-      const resolved = decodeHex();
+      const resolved = decodeLiteralDigits(kind, digits);
       const afterHex: VimEditorState = resolved
         ? insertLiteralChar(
             state,
             resolved,
-            ['Ctrl-v', prefixKey, ...digits, key === 'Enter' || key === ' ' ? key : ''].filter(Boolean),
+            ['Ctrl-v', ...prefixKeys, ...digits],
             isReplayingDot
           )
         : { ...state, literalNextPending: undefined };
 
-      // 16진수 조기 종료 후 Enter/Space가 아닌 키(예: Escape, 일반 문자)는 이어서 정상 처리
-      if (key === 'Enter' || key === ' ') {
-        return { handled: true, state: afterHex };
-      }
+      // 숫자가 아닌 키(Space·Enter·Esc 포함)는 Vim get_literal 의 vungetc 처럼 이어서 정상 처리
       return { handled: false, state: afterHex };
     }
 
@@ -110,6 +115,15 @@ export function handleInsertLiteralNext(
     }
     if (key === 'U') {
       return { handled: true, state: { ...state, literalNextPending: { kind: 'hex8', digits: '' } } };
+    }
+    if (key === 'x' || key === 'X') {
+      return { handled: true, state: { ...state, literalNextPending: { kind: 'hex2', digits: '' } } };
+    }
+    if (key === 'o' || key === 'O') {
+      return { handled: true, state: { ...state, literalNextPending: { kind: 'oct', digits: '' } } };
+    }
+    if (/^[0-9]$/.test(key)) {
+      return { handled: true, state: { ...state, literalNextPending: { kind: 'dec', digits: key } } };
     }
     // Vim i_CTRL-V: Esc·Enter·Ctrl-x 는 실제 제어 글자(화면에 `^[`·`^M`·`^W`)를 넣습니다.
     const controlKey = key === 'Escape' || key === 'Enter' || /^Ctrl-[a-z[\]\\^_]$/.test(key);

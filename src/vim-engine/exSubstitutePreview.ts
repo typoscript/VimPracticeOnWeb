@@ -3,7 +3,7 @@ import { VimEditorState, IncCommandPreview, IncCommandPreviewMatch } from './typ
 import { compileVimRegex } from './vimRegex';
 import { getOptions } from './setEngine';
 import { extractRangeAndCommand } from './exRange';
-import { expandReplacementTilde, makeReplacer, resolveSubstituteIgnoreCase } from './exSubstituteReplace';
+import { expandReplacementTilde, makeReplacer, previousTildeText, resolveSubstituteIgnoreCase } from './exSubstituteReplace';
 
 /**
  * 실시간 타이핑 중인 :s/old 또는 :s/old/new/flags 문자열을 파싱합니다 (두 번째 구분자가 아직 없어도 허용).
@@ -106,7 +106,7 @@ export function computeIncCommandPreview(
 
   const isGlobal = parsed.flags.includes('g');
   const isIgnoreCase = resolveSubstituteIgnoreCase(pattern, parsed.flags, state);
-  const tildeText = state.lastSubstitute?.replacement;
+  const tildeText = previousTildeText(state);
   const replacement = expandReplacementTilde(parsed.newText, tildeText);
 
   let regex: RegExp;

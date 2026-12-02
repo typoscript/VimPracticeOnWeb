@@ -9,6 +9,7 @@ import {
   expandReplacementTilde,
   makeReplacer,
   resolveSubstituteIgnoreCase,
+  previousTildeText,
   splitReplacedLines,
   substituteError,
 } from './exSubstituteReplace';
@@ -35,6 +36,8 @@ export interface SubstituteOptions {
   runEx?: (state: VimEditorState, cmd: string) => VimEditorState;
   /** Vim do_sub 의 endcolumn: 패턴 없이 반복(`:s`·`:&`·`&`)할 때 `$` 뒤(curswant 가 줄 끝)면 커서를 줄 끝에 둠 */
   endColumn?: boolean;
+  /** 직전 치환 패턴을 그대로 쓰는 반복(:&, :s, &): 마지막 검색 패턴을 바꾸지 않음 */
+  keepSearchPattern?: boolean;
 }
 
 /**
@@ -54,7 +57,8 @@ export function executeSubstitution(
   commandStr: string,
   options: SubstituteOptions = {}
 ): VimEditorState {
-  const pattern = oldText.length > 0 ? oldText : state.lastSubstitute?.pattern ?? state.lastSearchQuery ?? '';
+  // 빈 패턴은 마지막으로 쓴 패턴(검색이든 치환이든, Vim RE_LAST)
+  const pattern = oldText.length > 0 ? oldText : state.lastSearchQuery ?? state.lastSubstitute?.pattern ?? '';
   if (pattern.length === 0) {
     return substituteError(state, msg('E35: 이전에 사용한 정규식이 없습니다'));
   }
@@ -63,7 +67,7 @@ export function executeSubstitution(
   const isCountOnly = flags.includes('n');
   const suppressNoMatchError = flags.includes('e');
   const isIgnoreCase = resolveSubstituteIgnoreCase(pattern, flags, state);
-  const tildeText = state.lastSubstitute?.replacement;
+  const tildeText = previousTildeText(state);
   const replacement = options.replacementExpanded ? newText : expandReplacementTilde(newText, tildeText);
 
   let regex: RegExp;
@@ -77,8 +81,9 @@ export function executeSubstitution(
 
   // 직전 치환·검색 패턴 기록 (Vim 처럼 :s 의 패턴으로 n 을 이어서 쓸 수 있음)
   const remembered: Partial<VimEditorState> = {
-    lastSubstitute: { pattern, replacement, flags },
-    lastSearchQuery: pattern,
+    lastSubstitute: { pattern, replacement, flags, tildeText: replacement.startsWith('\\=') ? tildeText ?? '' : replacement },
+    // 직전 치환 패턴을 그대로 다시 쓰는 :& · :s · & 는 마지막 검색 패턴을 바꾸지 않습니다 (save_re_pat 이 같은 패턴이면 last_idx 유지)
+    ...(options.keepSearchPattern ? {} : { lastSearchQuery: pattern }),
   };
 
   // 매치 개수 카운트 전용 플래그 (n): 버퍼를 변경하지 않고 일치 횟수와 줄 수만 보고 (:help :s_n)
@@ -118,9 +123,12 @@ export function executeSubstitution(
       }
       return substituteError({ ...state, ...remembered }, msg('E486: 패턴을 찾을 수 없습니다: {pattern}', { pattern }));
     }
+    // Vim do_sub: count 만 셀 때는 원래 줄로 돌아와 beginline(BL_WHITE | BL_FIX)
+    const curLine = state.lines[state.cursor.line] ?? '';
     return {
       ...state,
       ...remembered,
+      cursor: clampCursor(state.lines, { line: state.cursor.line, col: options.endColumn ? Math.max(0, curLine.length - 1) : getFirstNonBlankCol(curLine) }, 'NORMAL'),
       mode: 'NORMAL',
       visualAnchor: undefined,
       commandBuffer: undefined,
@@ -237,6 +245,10 @@ export function executeSubstitution(
     return substituteError({ ...state, ...remembered }, msg('E486: 패턴을 찾을 수 없습니다: {pattern}', { pattern }));
   }
 
+  // 줄을 나눈 치환(\r)이면 마지막으로 치환한 줄의 마지막 조각으로 갑니다 (do_sub 은 나눈 뒤의 줄에 커서를 둠)
+  let splitShift = 0;
+  for (let l = 0; l <= lastModifiedLine; l++) splitShift += (nextLines[l].match(/\n/g) ?? []).length;
+  lastModifiedLine += splitShift;
   nextLines = splitReplacedLines(nextLines);
   // Vim do_sub: 줄을 바꾸기 직전(u_savesub) 커서는 처음 치환한 줄의 0열이므로 실행 취소는 그 자리로 돌아갑니다.
   const stateWithSnapshot = pushUndoSnapshotAt(state, { line: Math.max(0, firstModifiedLine), col: 0 });

@@ -201,14 +201,28 @@ export function executeShiftRange(
     { start: startLine, end: endLine }
   );
   const nextLines = [...state.lines];
-
+  // Vim ex_operators → op_shift: 커서는 첫 줄의 curswant 열에서 시작해 줄마다 내려가며, 들여쓰기가 바뀐 줄(set_indent)에서만
+  // 열이 새 들여쓰기 끝으로 바뀌고 빈 줄은 0열입니다. 마지막 줄에서 그 열을 씁니다(check_cursor 로 줄 끝까지).
+  let col = beginlineSolCol(state, state.lines[startLine] ?? '');
+  let colFromIndent = false;
   for (let i = startLine; i <= endLine; i++) {
-    nextLines[i] = shiftLineIndent(nextLines[i], direction, sw, ts, et, sr, times);
+    const before = nextLines[i];
+    if (before === '') {
+      col = 0;
+      colFromIndent = false;
+      continue;
+    }
+    nextLines[i] = shiftLineIndent(before, direction, sw, ts, et, sr, times);
+    const newIndent = nextLines[i].match(/^[ \t]*/)![0];
+    if (newIndent !== before.match(/^[ \t]*/)![0]) {
+      col = newIndent.length;
+      colFromIndent = true;
+    }
   }
 
-  // op_shift(":>"): 마지막 줄의 새 들여쓰기 끝(set_indent) — 공백만 남은 줄이면 줄 끝 다음 칸(NUL)에 두고 고치지 않습니다.
+  // 공백만 남은 줄에서 set_indent 가 정한 열이면 줄 끝 다음 칸(NUL)에 두고 고치지 않습니다.
   const lastText = nextLines[endLine] ?? '';
-  const indentEnd = lastText.search(/\S/);
+  const finalCol = colFromIndent && col === lastText.length ? col : Math.max(0, Math.min(col, lastText.length - 1));
   const linesCount = endLine - startLine + 1;
 
   // w_set_curswant 를 켜지 않으므로 curswant 유지
@@ -224,7 +238,7 @@ export function executeShiftRange(
       dir: direction === 'in' ? '>' : '<',
       times,
     }),
-  }, { line: endLine, col: indentEnd === -1 ? lastText.length : indentEnd }));
+  }, { line: endLine, col: finalCol }));
 }
 
 /**

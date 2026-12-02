@@ -331,7 +331,8 @@ function handleInsertEditingKey(
       };
     }
 
-    const indent = opts.expandtab !== false ? ' '.repeat(ts) : '\t';
+    // 'expandtab' 은 탭을 다음 tabstop 까지의 공백으로 바꿉니다 (커서 화면 열 기준)
+    const indent = opts.expandtab !== false ? ' '.repeat(ts - (displayWidthOf(currentLine.slice(0, col), ts) % ts)) : '\t';
     if (state.blockInsertSession) {
       state = {
         ...state,

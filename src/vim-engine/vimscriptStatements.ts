@@ -183,7 +183,9 @@ function splitLet(rest: string): { target: string; op: string; expr: string } | 
       if (ch === quote) quote = null;
       continue;
     }
-    if (ch === '"' || ch === "'") quote = ch;
+    // `@"`·`@'` 의 따옴표는 레지스터 이름입니다 (`:let @" = "x"`)
+    if (ch === '@' && depth === 0 && rest.slice(0, i).trim() === '') i++;
+    else if (ch === '"' || ch === "'") quote = ch;
     else if (ch === '[' || ch === '(' || ch === '{') depth++;
     else if (ch === ']' || ch === ')' || ch === '}') depth--;
     else if (depth === 0) {

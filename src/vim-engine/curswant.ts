@@ -96,6 +96,10 @@ function applyCurswantRule(prev: VimEditorState, next: VimEditorState, key: stri
   if (prev.mode === 'NORMAL' && /^([1-9][0-9]*)?@$/.test(prev.pendingKeys ?? '') && !next.pendingKeys && CURSWANT_MODES.has(next.mode) && next.curswant !== undefined) {
     return [next, 'keep'];
   }
+  // 비주얼 `:`·`!` 는 연산자(OP_COLON)라 연산 시작으로 옮긴 커서 열을 기억합니다 (V:t$ 가 0열로).
+  if (VISUAL_SELECT_MODES.has(prev.mode) && next.mode === 'COMMAND' && (key === ':' || key === '!')) {
+    return [{ ...next, curswant: cursorVirtualColumn(next) }, 'clear'];
+  }
   // 아직 명령이 끝나지 않았거나(대기 키), 입력·명령줄 모드 중에는 기억한 열을 그대로 둡니다.
   if (next.pendingKeys || !CURSWANT_MODES.has(next.mode)) {
     return [next.curswant === remembered ? next : { ...next, curswant: remembered }, 'keep'];

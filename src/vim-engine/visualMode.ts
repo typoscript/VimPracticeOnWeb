@@ -300,23 +300,14 @@ export function handleVisualModeKey(
   }
 
   // ':' 키: VISUAL 선택 영역 범위를 포함하여 커맨드라인 모드 진입 (:'<,'>)
-  if (key === ':') {
-    return {
-      ...state,
-      mode: 'COMMAND',
-      commandType: ':',
-      commandBuffer: "'<,'>",
-      pendingKeys: undefined,
-    };
-  }
-
   // '!' 키: VISUAL 선택 영역을 셸 필터링하기 위해 :'<,'>! 로 커맨드라인 진입
-  if (key === '!') {
+  if (key === ':' || key === '!') {
     return {
       ...state,
+      ...colonOperatorCursor(state),
       mode: 'COMMAND',
       commandType: ':',
-      commandBuffer: "'<,'>!",
+      commandBuffer: key === ':' ? "'<,'>" : "'<,'>!",
       pendingKeys: undefined,
     };
   }
@@ -678,4 +669,22 @@ export function handleVisualModeKey(
   }
 
   return state;
+}
+
+/**
+ * 비주얼 `:`·`!` 는 Vim 에서 연산자(OP_COLON)라 do_pending_operator 가 커서를 연산 시작(oap->start)으로 옮깁니다:
+ * 커서가 앵커보다 앞이면 커서 자리, 아니면 앵커 자리(줄 단위면 0열, 블록이면 왼쪽 열). 명령줄을 Esc 로 닫아도 그 자리에 남습니다.
+ * '<,'> 줄 범위는 그대로 두려고 앵커를 반대쪽 끝으로 옮깁니다.
+ */
+function colonOperatorCursor(state: VimEditorState): Pick<VimEditorState, 'cursor' | 'visualAnchor'> {
+  const anchor = state.visualAnchor ?? state.cursor;
+  const cur = state.cursor;
+  const cursorFirst = cur.line < anchor.line || (cur.line === anchor.line && cur.col < anchor.col);
+  let start: CursorPosition = cursorFirst ? cur : anchor;
+  if (state.mode === 'VISUAL_LINE' && !cursorFirst) start = { line: anchor.line, col: 0 };
+  if (state.mode === 'VISUAL_BLOCK') start = { line: start.line, col: Math.min(anchor.col, cur.col) };
+  const lineLen = (state.lines[start.line] ?? '').length;
+  const cursor = { line: start.line, col: Math.max(0, Math.min(start.col, lineLen - 1)) };
+  const end = cursorFirst ? anchor : cur;
+  return { cursor, visualAnchor: { line: end.line, col: end.col } };
 }

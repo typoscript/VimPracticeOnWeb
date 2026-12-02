@@ -898,7 +898,7 @@ export interface VimEditorState {
   /** 버퍼별 로컬 약어 (:iabbrev <buffer>, :cabbrev <buffer>, bufferId -> map) */
   bufferAbbreviations?: Record<number, Record<string, AbbreviationEntry>>;
   /** Insert/Command 모드 Ctrl-v 리터럴 및 uXXXX/UXXXXXXXX 유니코드 입력 대기 상태 */
-  literalNextPending?: boolean | { kind: 'hex4' | 'hex8'; digits: string };
+  literalNextPending?: boolean | { kind: 'hex4' | 'hex8' | 'hex2' | 'dec' | 'oct'; digits: string };
   /** Insert 모드 Ctrl-k 다이그래프 대기 상태 (null/undefined: 비활성, '': 1번째 키 대기, 'x': 2번째 키 대기) */
   digraphPending?: string | null;
   /** 현재 INSERT 세션 동안 입력된 텍스트 누적 (Ctrl-a / ". 레지스터용) */
@@ -910,7 +910,8 @@ export interface VimEditorState {
   /** :nohlsearch 로 검색 하이라이트를 잠시 끈 상태 (다음 검색·n·N·*·# 에서 해제) */
   hlsearchSuppressed?: boolean;
   /** 직전 :s 의 패턴·치환 문자열·플래그 (:&, :&&, &, g&, ~, 빈 패턴 :s//new/ 에 사용) */
-  lastSubstitute?: { pattern: string; replacement: string; flags: string };
+  /** tildeText: 치환 문자열·패턴의 `~` 가 쓰는 직전 치환 문자열 (Vim reg_prev_sub, `\=` 식 치환은 바꾸지 않음) */
+  lastSubstitute?: { pattern: string; replacement: string; flags: string; tildeText?: string };
   /** 사용자 정의 함수 (:function) */
   userFunctions?: Record<string, UserFunction>;
   /** 전역 변수 (:let g:x = ..., 함수 밖의 :let x = ...) */

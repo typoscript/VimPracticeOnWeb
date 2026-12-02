@@ -3,6 +3,7 @@ import { VimEditorState } from './types';
 import { translateVimPattern } from './vimRegex';
 import { EvalContext, VimScriptError, evaluateVimScript, isList, toVimString } from './vimscriptEval';
 import { callUserFunction } from './vimscriptEngine';
+import { msg } from './messages';
 
 export type KeyRunner = (
   state: VimEditorState,
@@ -60,7 +61,8 @@ export function parseReplacementTokens(rep: string): ReplaceToken[] {
         tokens.push({ type: 'modifier', mod: 'E' });
         i += 2;
       } else if (next === 'n') {
-        tokens.push({ type: 'char', char: '\n' });
+        // Vim: 치환 문자열의 \n 은 줄 나누기가 아니라 <NUL> 글자 (\r 이 줄 나누기)
+        tokens.push({ type: 'char', char: '\x00' });
         i += 2;
       } else if (next === 'r') {
         tokens.push({ type: 'char', char: '\n' });
@@ -231,8 +233,8 @@ export function expandReplacementTilde(replacement: string, previous: string | u
       out += ch + replacement[i + 1];
       i++;
     } else if (ch === '~') {
-      // 직전 치환 문자열 안의 특수 문자는 글자 그대로 들어가도록 이스케이프
-      out += (previous ?? '').replace(/[\\&~]/g, '\\$&');
+      // Vim regtilde: 직전 치환 문자열을 그대로 넣습니다 (그 안의 & \1 도 다시 특수 문자)
+      out += previous ?? '';
     } else {
       out += ch;
     }
@@ -287,4 +289,54 @@ export function substituteError(state: VimEditorState, message: string): VimEdit
     commandMessage: message,
     bell: true,
   };
+}
+
+/**
+ * `:s` 플래그와 count 를 Vim do_sub 처럼 해석합니다: `&`(직전 플래그 유지)는 맨 앞에서만, `g` 는 켰다 끄기(`gg` 는 끔),
+ * 그 뒤 공백·count, 남는 글자가 있으면 E488. 반환하는 flags 에는 `&` 가 없고 `g` 는 켜졌을 때 맨 앞에 한 번만 들어갑니다.
+ */
+export function parseSubstituteFlags(raw: string, lastFlags = ''): { flags: string; count?: number; error?: string } {
+  let i = 0;
+  let flags = '';
+  if (raw[0] === '&') {
+    flags = lastFlags.replace(/&/g, '');
+    i = 1;
+  }
+  let global = flags.includes('g');
+  flags = flags.replace(/g/g, '');
+  while (i < raw.length && /[cegiInp#lr]/.test(raw[i])) {
+    if (raw[i] === 'g') global = !global;
+    else flags += raw[i];
+    i++;
+  }
+  if (global) flags = 'g' + flags;
+  const rest = raw.slice(i).trim();
+  const m = rest.match(/^(\d+)\s*(.*)$/);
+  let count: number | undefined;
+  let tail = rest;
+  if (m) {
+    count = parseInt(m[1], 10);
+    if (count <= 0) return { flags, error: msg('E939: 양수 카운트가 필요합니다') };
+    tail = m[2];
+  }
+  if (tail !== '' && !tail.startsWith('"')) return { flags, error: msg('E488: 불필요한 문자가 있습니다: {word}', { word: tail }) };
+  return { flags, count };
+}
+
+/** `:s … {count}` 는 범위 마지막 줄부터 count 줄 (버퍼 끝에서 자름, do_sub) */
+export function applySubstituteCount(
+  range: { startLine: number; endLine: number },
+  count: number | undefined,
+  lineTotal: number
+): { startLine: number; endLine: number } {
+  if (count === undefined) return range;
+  return { startLine: range.endLine, endLine: Math.min(lineTotal - 1, range.endLine + count - 1) };
+}
+
+/** `~` 가 쓰는 직전 치환 문자열 (Vim reg_prev_sub: `\=` 식 치환은 이 값을 바꾸지 않음) */
+export function previousTildeText(state: VimEditorState): string | undefined {
+  const last = state.lastSubstitute;
+  if (!last) return undefined;
+  if (last.tildeText !== undefined) return last.tildeText;
+  return last.replacement.startsWith('\\=') ? '' : last.replacement;
 }

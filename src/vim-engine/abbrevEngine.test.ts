@@ -37,7 +37,8 @@ describe('Vim 약어 엔진 (:iabbrev, :cabbrev, :abbrev, :unabbrev, :abclear, C
     s = typeCommand(s, 'iabbrev teh the');
     s = runKeys(s, ['i', ...'teh'.split(''), 'Enter', ...'teh'.split(''), 'Tab', 'Escape']);
     expect(s.lines[0]).toBe('the');
-    expect(s.lines[1]).toBe('the  ');
+    // ts=2 expandtab: 3열에서 Tab 은 다음 tabstop(4열)까지 공백 하나 (nvim 확인)
+    expect(s.lines[1]).toBe('the ');
   });
 
   it('단어 경계 규칙을 지킨다 (ateh는 미확장, -teh는 확장, 비단어 시작 @e는 공백 뒤 확장)', () => {

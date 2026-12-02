@@ -76,8 +76,8 @@ describe('smarttab (:set sta / nosta)', () => {
     expect(state.lines[0]).toBe('');
     expect(state.cursor).toEqual({ line: 0, col: 0 });
 
-    // Tab -> type 'x' -> mid-line Tab -> uses tabstop (8 spaces)
+    // Tab -> type 'x' -> mid-line Tab -> uses tabstop: spaces up to the next tabstop (vcol 5 -> 8, nvim)
     state = sendKeys(state, ['Tab', 'x', 'Tab']);
-    expect(state.lines[0]).toBe('    x        ');
+    expect(state.lines[0]).toBe('    x   ');
   });
 });

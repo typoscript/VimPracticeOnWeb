@@ -37,6 +37,7 @@ import {
   handleConfirmSubstituteKey,
   substituteAllRemaining,
 } from './exSubstitute';
+import { applySubstituteCount, expandReplacementTilde, parseSubstituteFlags, previousTildeText } from './exSubstituteReplace';
 import {
   executeSort,
   executeRead,
@@ -326,36 +327,56 @@ function tryExecuteRangeExCommand(
   // 치환: :[range]s/old/new/flags
   const sub = parseSubstitutionCommand(command);
   if (sub) {
+    const parsed = parseSubstituteFlags(sub.flags, state.lastSubstitute?.flags);
+    if (parsed.error) {
+      // Vim do_sub 은 플래그 오류(E488) 전에 치환 문자열(:& 용)과 플래그(subflags)를 이미 바꿔 둡니다 (패턴·~ 는 그대로).
+      const tilde = previousTildeText(state) ?? '';
+      return finishEx(state, {
+        commandMessage: parsed.error,
+        bell: true,
+        // 패턴이 없던 상태면 '' 로 두어 :& 가 E35 를 내게 합니다
+        lastSubstitute: { pattern: state.lastSubstitute?.pattern ?? '', replacement: expandReplacementTilde(sub.newText, tilde), flags: parsed.flags, tildeText: tilde },
+      });
+    }
     return executeSubstitution(
       state,
-      range ?? currentLineRange,
+      applySubstituteCount(range ?? currentLineRange, parsed.count, state.lines.length),
       sub.oldText,
       sub.newText,
-      sub.flags,
+      parsed.flags,
       trimmed,
       { keyRunner, runEx }
     );
   }
 
-  // 직전 치환 반복: :&, :&&, :s
-  const repeatSub = cmdTrimmed.match(/^(?:&(&?)|s)([cegiInpl#]*)$/);
-  if (repeatSub && (cmdTrimmed.startsWith('&') || cmdTrimmed === 's')) {
+  // 직전 치환 반복: :&, :&&, :s, :~ (뒤에 플래그·count, `&` 는 직전 플래그 유지)
+  const repeatSub = cmdTrimmed.match(/^([&~])(.*)$/) ?? (cmdTrimmed === 's' ? ['s', 's', ''] : null);
+  if (repeatSub) {
     const last = state.lastSubstitute;
-    if (!last) {
+    if (!last || (last.pattern === '' && repeatSub[1] !== '~')) {
       return finishEx(state, {
         commandMessage: msg('E35: 이전에 사용한 치환 명령이 없습니다'),
         bell: true,
       });
     }
-    const repeatFlags = (repeatSub[1] === '&' ? last.flags : '') + (repeatSub[2] ?? '');
+    const parsed = parseSubstituteFlags(repeatSub[2], last.flags);
+    if (parsed.error) return finishEx(state, { commandMessage: parsed.error, bell: true });
+    // :~ 는 직전 치환 문자열을 마지막 검색 패턴에 씁니다 (:help :~)
+    const pattern = repeatSub[1] === '~' ? state.lastSearchQuery ?? last.pattern : last.pattern;
     return executeSubstitution(
       state,
-      range ?? currentLineRange,
-      last.pattern,
+      applySubstituteCount(range ?? currentLineRange, parsed.count, state.lines.length),
+      pattern,
       last.replacement,
-      repeatFlags,
+      parsed.flags,
       trimmed,
-      { keyRunner, runEx, replacementExpanded: true, endColumn: state.curswant === Number.MAX_SAFE_INTEGER /* CURSWANT_EOL (`$` 뒤) */ }
+      {
+        keyRunner,
+        runEx,
+        replacementExpanded: true,
+        endColumn: state.curswant === Number.MAX_SAFE_INTEGER /* CURSWANT_EOL (`$` 뒤) */,
+        keepSearchPattern: repeatSub[1] !== '~',
+      }
     );
   }
 
@@ -610,6 +631,21 @@ export function executeCommandLine(
 
   // 4. 공통 Range 파서 및 사용자 명령 / 버퍼 범위 편집 명령 실행
   const extracted = extractRangeAndCommand(trimmed, state);
+  if (extracted.cursorLine !== undefined) {
+    // `;` 는 커서를 앞 주소로 옮기고 명령이 실패해도 그대로 둡니다 (Vim: curwin->w_cursor.lnum = eap->line2)
+    const line = extracted.cursorLine;
+    state = { ...state, cursor: { line, col: Math.max(0, Math.min(state.cursor.col, (state.lines[line] ?? '').length - 1)) } };
+  }
+  // 패턴 주소(/pat/)는 Vim do_search 처럼 마지막 검색 패턴·방향이 되고(오프셋 없음), curswant 를 다시 정합니다.
+  const searched = extracted.searched;
+  if (searched) {
+    state = { ...state, lastSearchQuery: searched.pattern, lastSearchDirection: searched.forward ? 'forward' : 'backward', lastSearchOffset: null };
+  }
+  const resetCurswant = (s: VimEditorState): VimEditorState => {
+    if (!searched || !s.keepCurswantAt) return s;
+    const { keepCurswantAt: _kept, ...rest } = s;
+    return rest;
+  };
   if (extracted.error) {
     return finishEx(state, { commandMessage: extracted.error, bell: true });
   }
@@ -622,10 +658,10 @@ export function executeCommandLine(
     keyRunner,
     userCommandDepth
   );
-  if (userCmdRes) return finalize(userCmdRes);
+  if (userCmdRes) return finalize(resetCurswant(userCmdRes));
 
   const rangeRes = tryExecuteRangeExCommand(state, extracted, trimmed, keyRunner, runEx);
-  if (rangeRes) return finalize(rangeRes);
+  if (rangeRes) return finalize(resetCurswant(rangeRes));
 
   // 5. 알 수 없는 명령어는 에러 메시지와 함께 NORMAL 모드로 복귀
   return finishEx(state, {

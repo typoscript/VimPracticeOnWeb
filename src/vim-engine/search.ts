@@ -1,3 +1,4 @@
+import { vimPositionOps } from './vimPosition';
 import { CursorPosition, SearchMatch, SearchOffset } from './types';
 import { compileVimRegex } from './vimRegex';
 import { isKeywordChar } from './wordMotion';
@@ -161,31 +162,25 @@ export function applySearchOffset(
     return { line: match.line, col: match.col };
   }
 
-  if (!offset || offset.type === 'start') {
+  if (!offset || offset.type === 'start' || offset.type === 'end') {
+    // Vim do_search: 글자 오프셋은 incl/decl 로 옮겨 줄을 넘습니다 (/o/e+1 이 줄 끝이면 다음 줄 첫 글자, ?o?b+2)
     const line = Math.max(0, Math.min(lines.length - 1, match.line));
-    const lineText = lines[line] ?? '';
-    const rawCol = match.col + (offset?.offset ?? 0);
-    const maxCol = Math.max(0, lineText.length - 1);
-    const col = Math.max(0, Math.min(maxCol, rawCol));
-    return { line, col };
-  }
-
-  if (offset.type === 'end') {
-    const line = Math.max(0, Math.min(lines.length - 1, match.line));
-    const lineText = lines[line] ?? '';
-    const endCol = match.col + Math.max(0, match.length - 1);
-    const rawCol = endCol + offset.offset;
-    const maxCol = Math.max(0, lineText.length - 1);
-    const col = Math.max(0, Math.min(maxCol, rawCol));
-    return { line, col };
+    const base = offset?.type === 'end' ? match.col + Math.max(0, match.length - 1) : match.col;
+    let pos: CursorPosition = { line, col: base };
+    const ops = vimPositionOps(lines);
+    for (let c = offset?.offset ?? 0; c !== 0; c += c > 0 ? -1 : 1) {
+      const [next, r] = c > 0 ? ops.incl(pos) : ops.decl(pos);
+      pos = next;
+      if (r === -1) break;
+    }
+    const maxCol = Math.max(0, (lines[pos.line] ?? '').length - 1);
+    return { line: pos.line, col: Math.max(0, Math.min(maxCol, pos.col)) };
   }
 
   if (offset.type === 'line') {
+    // :help search-offset: 줄 오프셋은 그 줄의 1열(0열)로 갑니다
     const targetLine = Math.max(0, Math.min(lines.length - 1, match.line + offset.offset));
-    const lineText = lines[targetLine] ?? '';
-    const firstNonBlank = lineText.search(/\S/);
-    const col = firstNonBlank >= 0 ? firstNonBlank : 0;
-    return { line: targetLine, col };
+    return { line: targetLine, col: 0 };
   }
 
   return { line: match.line, col: match.col };
