@@ -401,7 +401,9 @@ export function executeRangeNorm(
 
   let firstUndoCursor: FirstUndoCursor | undefined;
   for (let l = range.startLine; l <= range.endLine; l++) {
-    ({ state: curState, firstUndoCursor } = runNormalKeysOnLine(curState, l, normKeys, keyRunner, bang, firstUndoCursor, l > range.startLine, keepCursor));
+    // Vim ex_normal 은 줄 번호를 지운 줄만큼 당기지 않으므로, 줄이 줄어 범위를 넘으면 마지막 줄에서 실행합니다 (:1,3norm dd 가 세 줄을 지움).
+    const lineIdx = Math.min(l, curState.lines.length - 1);
+    ({ state: curState, firstUndoCursor } = runNormalKeysOnLine(curState, lineIdx, normKeys, keyRunner, bang, firstUndoCursor, l > range.startLine, keepCursor));
   }
   if (firstUndoCursor) curState = setLastUndoCursor(curState, state, firstUndoCursor, undefined, firstUndoCursor.changeListUndoLine);
   // 안쪽 키가 아무것도 바꾸지 않았으면(u_save 없음) Vim 처럼 실행 취소 항목을 남기지 않습니다.

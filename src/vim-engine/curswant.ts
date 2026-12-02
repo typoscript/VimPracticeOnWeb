@@ -91,6 +91,10 @@ export function applyCurswant(prev: VimEditorState, next: VimEditorState, key: s
   const sameText = next.lines === prev.lines;
   const sameCursor = next.cursor.line === prev.cursor.line && next.cursor.col === prev.cursor.col;
   if (CURSWANT_MODES.has(prev.mode) && sameText && keepsCurswant(prev, key)) {
+    // 실패한 세로 이동(마지막 줄의 j, 첫 줄의 k)은 Vim cursor_down/cursor_up 이 coladvance 전에 FAIL 을 돌려 열이 그대로입니다.
+    if (next.bell && next.cursor.line === prev.cursor.line && next.cursor.col === prev.cursor.col) {
+      return next.curswant === remembered ? next : { ...next, curswant: remembered };
+    }
     const line = next.lines[next.cursor.line] ?? '';
     // 비주얼 모드는 줄 끝 다음 칸(NUL)까지 갈 수 있습니다 (Vim coladvance 의 one_more).
     const lastCol = next.mode.startsWith('VISUAL') ? line.length : Math.max(0, line.length - 1);

@@ -16,6 +16,8 @@ export interface TextObjectRange {
   linewise?: boolean;
   /** :help exclusive-linewise 로 줄 단위가 됨 (d 뒤 커서는 첫 비공백) */
   endAdjusted?: boolean;
+  /** 비주얼에서 커서가 범위 시작에 서고 앵커가 끝에 남음 (버퍼 끝 빈 줄의 iw: Vim current_word 가 뒤로 감) */
+  backward?: boolean;
 }
 
 /** 인덴트 텍스트 객체 타입: ii(안쪽), ai(+위 헤더 줄), iI(=ii), aI(+위·아래 경계 줄) */

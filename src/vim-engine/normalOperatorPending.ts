@@ -389,7 +389,7 @@ export function handleNormalTextObjectAndFindPending(
           },
         };
       }
-      if (!synced.bell && (op === 'd' || op === '=' || op === 'gu' || op === 'gU' || op === 'g~')) {
+      if (!synced.bell && (op === 'd' || op === '=' || op === 'gu' || op === 'gU' || op === 'g~' || op === 'g?')) {
         return {
           handled: true,
           state: {
@@ -427,7 +427,7 @@ export function handleNormalTextObjectAndFindPending(
           currentChangeKeys: isReplayingDot ? state.currentChangeKeys : opKeys,
         };
       }
-      if (op === 'd' || op === '=' || op === 'gu' || op === 'gU' || op === 'g~') {
+      if (op === 'd' || op === '=' || op === 'gu' || op === 'gU' || op === 'g~' || op === 'g?') {
         return {
           ...synced,
           lastChangeKeys: isReplayingDot ? state.lastChangeKeys : opKeys,

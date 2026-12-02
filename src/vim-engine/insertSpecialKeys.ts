@@ -6,6 +6,7 @@ import { insertTextAtCursor } from './engineHelpers';
 import { getOptions } from './setOptionsCore';
 import { tabstopOf } from './virtualColumn';
 import { lineDisplayWidth } from './visualBlockColumns';
+import { rebuildIndent } from './operators';
 
 export function resolveLastInsertedText(state: VimEditorState, candidate?: string): string | undefined {
   const txt = candidate !== undefined ? candidate : state.currentInsertText;
@@ -214,18 +215,33 @@ function formatIndentAdjustedRegisterText(text: string, currentLine: string, col
     .join('\n');
 }
 
-function applyAutoindentToRegisterText(text: string, currentLine: string, col: number): string {
-  const rawLines = text.split('\n');
-  if (rawLines.length <= 1) return text;
-  let runningIndent = currentLine.slice(0, col).match(/^[ \t]*/)?.[0] ?? '';
-  const out = [rawLines[0]];
-  for (let i = 1; i < rawLines.length; i++) {
-    const line = rawLines[i];
-    const combined = runningIndent + line;
-    out.push(combined);
-    runningIndent = combined.match(/^[ \t]*/)?.[0] ?? '';
+/**
+ * 'autoindent' 일 때 여러 줄 레지스터를 Ctrl-r 로 넣으면 Vim 은 친 것처럼 줄바꿈마다 open_line 을 부릅니다:
+ * 새 줄은 커서 앞 부분의 들여쓰기를 받고(같은 폭으로 다시 만듦), 커서 뒤에 있던 글자는 앞 공백을 지우고 마지막 줄 끝에 붙으며,
+ * 자동 들여쓰기만 있는 줄(did_ai)에서 줄을 바꾸면 그 줄 끝 공백을 지웁니다(truncate_spaces).
+ */
+function insertRegisterWithAutoindent(state: VimEditorState, text: string): VimEditorState {
+  const opts = getOptions(state);
+  const { line, col } = state.cursor;
+  const currentLine = state.lines[line] ?? '';
+  const after = currentLine.slice(col).replace(/^[ \t]+/, '');
+  const segs = text.split('\n');
+  let cur = currentLine.slice(0, col) + segs[0];
+  let didAi = Boolean(state.autoIndentPending) && segs[0] === '';
+  const out: string[] = [];
+  for (let i = 1; i < segs.length; i++) {
+    const indent = rebuildIndent(cur.match(/^[ \t]*/)?.[0] ?? '', opts);
+    out.push(didAi ? cur.replace(/[ \t]+$/, '') : cur);
+    cur = indent + segs[i];
+    didAi = segs[i] === '';
   }
-  return out.join('\n');
+  const lines = [...state.lines.slice(0, line), ...out, cur + after, ...state.lines.slice(line + 1)];
+  return {
+    ...state,
+    lines,
+    cursor: { line: line + segs.length - 1, col: cur.length },
+    currentInsertText: (state.currentInsertText ?? '') + text,
+  };
 }
 
 /**
@@ -326,8 +342,6 @@ export function handleInsertRegister(
       if (rawText.length > 0) {
         if (regMode === 'indent') {
           textToInsert = formatIndentAdjustedRegisterText(rawText, currentLine, state.cursor.col);
-        } else if (regMode === 'normal' && getOptions(state).autoindent && rawText.includes('\n')) {
-          textToInsert = applyAutoindentToRegisterText(rawText, currentLine, state.cursor.col);
         }
         if (regMode !== 'indent') textToInsert = expandTypedTabs(state, textToInsert, currentLine.slice(0, state.cursor.col));
       }
@@ -339,11 +353,15 @@ export function handleInsertRegister(
       };
 
       if (textToInsert.length > 0) {
-        nextState = insertTextAtCursor(nextState, textToInsert);
+        const autoindentLines = regMode === 'normal' && getOptions(state).autoindent && textToInsert.includes('\n') && !state.blockInsertSession;
+        nextState = autoindentLines ? insertRegisterWithAutoindent(nextState, textToInsert) : insertTextAtCursor(nextState, textToInsert);
         if (!isReplayingDot && state.currentChangeKeys) {
           const modeKey =
             regMode === 'literal' ? ['Ctrl-o'] : regMode === 'indent' ? ['Ctrl-p'] : [];
-          nextState.currentChangeKeys = [...state.currentChangeKeys, 'Ctrl-r', ...modeKey, regKey];
+          // Vim insert_reg → stuffescaped: 보통 Ctrl-r 은 글자를 친 것처럼 넣으므로 `.` 는 레지스터가 아니라 넣은 글자를 반복합니다
+          // (cc<C-r>" 뒤 . 는 그때의 무명 레지스터가 아닌 처음 넣은 내용).
+          const typed = regMode === 'normal' ? [...rawText].map((ch) => (ch === '\n' ? 'Enter' : ch === '\t' ? 'Tab' : ch)) : ['Ctrl-r', ...modeKey, regKey];
+          nextState.currentChangeKeys = [...state.currentChangeKeys, ...typed];
         }
       }
 

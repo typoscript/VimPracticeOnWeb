@@ -1014,6 +1014,48 @@ const CASES: Case[] = [
   { id: 'mark-dot-keeps-visual', text: TM, cursor: { row: 0, col: 0 }, keys: 'Vjdj.gvd' },
   // 블록 J: '< '> 도 mark_col_adjust 로 이은 줄을 따라감
   { id: 'fzw-1-722', text: 'function greet(name) {\n  return "Hello, " + name;\n}\n\nconst x = [1, 2, 3];', cursor: { row: 0, col: 15 }, keys: '<C-v>j2J-gvU', options: 'sr' },
+  // g?{텍스트 객체} 도 . 대상
+  { id: 'rot13-iw-dot', text: 'ab\ncd ef\nghij\nk', cursor: { row: 1, col: 4 }, keys: 'g?iw.' },
+  { id: 'rot13-iw-dot-punct', text: TU, cursor: { row: 1, col: 24 }, keys: 'g?iw.' },
+  // 여러 줄 문자 단위 비주얼 . 은 마지막 줄이 짧으면 줄 끝 다음 칸(줄바꿈)까지
+  { id: 'visual-multiline-redo-nul', text: T3, cursor: { row: 1, col: 6 }, keys: 'Aab cd<C-w><Esc>v-d.', options: 'ic scs' },
+  // 버퍼 끝 빈 줄의 viw: 앵커는 빈 줄, 커서는 앞 줄 마지막 글자 (그 뒤 I 는 커서 자리)
+  { id: 'viw-last-empty-line-I', text: T2, cursor: { row: 3, col: 0 }, keys: 'ViwIab<Esc>' },
+  { id: 'viw-last-empty-line-I-dot', text: '  indented line one\n  back to one\nlast_word_abcdefghijklmnop\n', cursor: { row: 3, col: 0 }, keys: 'viwI<b><Esc>j.' },
+  // 비주얼 J / gJ 는 합칠 줄이 없어 실패해도 . 대상 (prep_redo 가 먼저)
+  { id: 'visual-J-fail-dot', text: 'a\nb\nc\nd', cursor: { row: 0, col: 0 }, keys: 'xGvJgg.' },
+  { id: 'visual-gJ-fail-dot', text: 'ab\nb\nc\nd', cursor: { row: 0, col: 0 }, keys: 'xGvgJgg.' },
+  { id: 'block-J-fail-dot', text: T1, cursor: { row: 3, col: 0 }, keys: ':g/a/norm $x<CR><C-v>GJg;.' },
+  // 블록 붙여넣기는 화면 열 기준 (탭 너비, 짧은 줄 채우기, 탭 나누기)
+  { id: 'block-put-tab-width', text: TB, cursor: { row: 2, col: 0 }, keys: '<C-v>jcab<Esc>0P' },
+  { id: 'block-put-split-tab', text: '\tab\tcd\n\tef gh\nij\nklmnop', cursor: { row: 2, col: 0 }, keys: '<C-v>jlyggp' },
+  { id: 'block-put-eol-count-gP', text: '\tab\tcd\n\tef gh\nij\nklmnop', cursor: { row: 0, col: 0 }, keys: '<C-v>j$y3G2gP' },
+  { id: 'block-put-short-lines', text: 'ab\n\ncd\nefgh\n123456', cursor: { row: 0, col: 0 }, keys: '<C-v>2jly3Gp' },
+  // 실패한 j 는 기억한 열로 가지 않음 (cursor_down 이 coladvance 전에 FAIL)
+  { id: 'failed-j-keeps-col', text: '<div>\nplain words', cursor: { row: 0, col: 3 }, keys: ':1,2>><CR>jx' },
+  { id: 'failed-block-2j-keeps-col', text: TH, cursor: { row: 0, col: 16 }, keys: 'VggI<b><Esc>:1,2>><CR>"ap<C-v>2jIX<Esc>' },
+  // 비주얼 { } 는 $ 블록을 풂 (nv_findpar 의 w_set_curswant)
+  { id: 'block-eol-para-back', text: TU, cursor: { row: 2, col: 19 }, keys: '<C-v>${d', options: 'ic' },
+  // 비주얼 ip / ap: 여러 줄이면 넓히고, V 모드에서 범위 시작이 커서 줄이면 넓힘 (current_par)
+  { id: 'Vip-single-white-line-extends', text: 'The quick\nthe lazy\n\nAnother paragraph here.\n\nlast', cursor: { row: 2, col: 0 }, keys: 'Vipd' },
+  { id: 'Vip-one-line-paragraph-extends', text: 'a\n\nb', cursor: { row: 0, col: 0 }, keys: 'Vipd' },
+  { id: 'Vipip-extends', text: 'a\n\nb\n\nc', cursor: { row: 2, col: 0 }, keys: 'Vipipd' },
+  { id: 'Vkip-extends-up', text: 'a\nb\n\nc\nd\n\ne', cursor: { row: 4, col: 0 }, keys: 'Vkipd' },
+  { id: 'Vj5ip-fails-at-end', text: 'a\nb\n\nc\nd\n\ne', cursor: { row: 3, col: 0 }, keys: 'Vj5ipd' },
+  { id: 'VipA-white-line', text: TQ, cursor: { row: 2, col: 0 }, keys: 'VipA<b><Esc><Esc>gi!<Esc>' },
+  // 'autoindent' 의 여러 줄 Ctrl-r 은 친 것처럼 open_line (들여쓰기, 커서 뒤 공백 지움)
+  { id: 'ai-ctrl-r-lines-indent', text: 'x\n  log(a);', cursor: { row: 1, col: 0 }, keys: 'yyjddi<C-r>"<Esc>', options: 'ai' },
+  { id: 'ai-ctrl-r-strips-rest', text: '}\nreturn;\n  log(a);', cursor: { row: 0, col: 0 }, keys: 'yjGi<C-r>"<Esc>', options: 'ai' },
+  { id: 'ai-enter-changelist', text: '  ab  cd', cursor: { row: 0, col: 4 }, keys: 'i<CR><Esc>', options: 'ai' },
+  // Ctrl-r 로 넣은 글자는 . 가 글자 그대로 반복 (그때의 레지스터가 아님)
+  { id: 'cc-ctrl-r-dot', text: '  abc\ndef\nghi', cursor: { row: 0, col: 3 }, keys: 'yyjcc<C-r>"<Esc>j.' },
+  // :[range]norm 은 줄이 줄어도 줄 번호를 당기지 않음 (넘치면 마지막 줄)
+  { id: 'range-norm-dd-past-end', text: 'abcdef\nabcdef\nabcdef\nabcdef', cursor: { row: 0, col: 3 }, keys: ':1,3norm dd<CR>' },
+  // $ 블록 . 반복: 왼쪽 열은 시작 자리의 화면 열 (마지막 줄이 짧아도 넓어지지 않음)
+  { id: 'block-eol-redo-left-edge', text: TB, cursor: { row: 3, col: 1 }, keys: '<C-v>ge$U:2,3j<CR>.', options: 'noet ts=4 sw=4' },
+  { id: 'block-eol-redo-delete', text: 'abcdef\nxy\nabcdefgh\nab', cursor: { row: 0, col: 3 }, keys: '<C-v>j$dj0fd.' },
+  // 'startofline' 이면 비주얼 gg 는 첫 비공백
+  { id: 'visual-gg-sol', text: TB, cursor: { row: 0, col: 6 }, keys: '<C-v>+gg<', options: 'sol' },
 ];
 
 const LUA = `

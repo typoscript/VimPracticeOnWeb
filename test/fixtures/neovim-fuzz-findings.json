@@ -21070,5 +21070,718 @@
       "mode": "n",
       "changelist": "1:0 0:0|2"
     }
+  },
+  {
+    "id": "rot13-iw-dot",
+    "text": "ab\ncd ef\nghij\nk",
+    "cursor": {
+      "row": 1,
+      "col": 4
+    },
+    "keys": "g?iw.",
+    "expected": {
+      "lines": [
+        "ab",
+        "cd ef",
+        "ghij",
+        "k"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:3|1"
+    }
+  },
+  {
+    "id": "rot13-iw-dot-punct",
+    "text": "<ul>\n  <li>one <b>two</b></li>\n  <li class=\"x\">three</li>\n</ul>",
+    "cursor": {
+      "row": 1,
+      "col": 24
+    },
+    "keys": "g?iw.",
+    "expected": {
+      "lines": [
+        "<ul>",
+        "  <li>one <b>two</b></li>",
+        "  <li class=\"x\">three</li>",
+        "</ul>"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 24
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "|0"
+    }
+  },
+  {
+    "id": "visual-multiline-redo-nul",
+    "text": "  indented line one\n    deeper (nested) item\n  back to one\nlast_word_here end",
+    "cursor": {
+      "row": 1,
+      "col": 6
+    },
+    "keys": "Aab cd<C-w><Esc>v-d.",
+    "options": "ic scs",
+    "expected": {
+      "lines": [
+        " last_word_here end"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": " \n  back to one\n",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:29 0:1 1:0|3"
+    }
+  },
+  {
+    "id": "viw-last-empty-line-I",
+    "text": "alpha beta gamma\nfoo.bar(baz, \"qux\")\n{ key: 'value', n: 7 }\n",
+    "cursor": {
+      "row": 3,
+      "col": 0
+    },
+    "keys": "ViwIab<Esc>",
+    "expected": {
+      "lines": [
+        "alpha beta gamma",
+        "foo.bar(baz, \"qux\")",
+        "{ key: 'value', n: 7 ab}",
+        ""
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 22
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:21|1"
+    }
+  },
+  {
+    "id": "viw-last-empty-line-I-dot",
+    "text": "  indented line one\n  back to one\nlast_word_abcdefghijklmnop\n",
+    "cursor": {
+      "row": 3,
+      "col": 0
+    },
+    "keys": "viwI<b><Esc>j.",
+    "expected": {
+      "lines": [
+        "  indented line one",
+        "  back to one",
+        "last_word_abcdefghijklmno<b>p",
+        "<b>"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:25 3:0|2"
+    }
+  },
+  {
+    "id": "visual-J-fail-dot",
+    "text": "a\nb\nc\nd",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "xGvJgg.",
+    "expected": {
+      "lines": [
+        "b",
+        "c",
+        "d"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "a",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 1:0|2"
+    }
+  },
+  {
+    "id": "visual-gJ-fail-dot",
+    "text": "ab\nb\nc\nd",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "xGvgJgg.",
+    "expected": {
+      "lines": [
+        "bb",
+        "c",
+        "d"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "a",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:1 1:0|2"
+    }
+  },
+  {
+    "id": "block-J-fail-dot",
+    "text": "const total = sum(a, b) + 42;\nif (total > 10) {\n  log(\"big\", total);\n}\nreturn total;",
+    "cursor": {
+      "row": 3,
+      "col": 0
+    },
+    "keys": ":g/a/norm $x<CR><C-v>GJg;.",
+    "expected": {
+      "lines": [
+        "const total = sum(a, b) + 42",
+        "if (total > 10) ",
+        "  log(\"big\", total)",
+        "}",
+        "return total"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 11
+      },
+      "reg": ";",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "4:12|0"
+    }
+  },
+  {
+    "id": "block-put-tab-width",
+    "text": "\tif (a) {\n\t\tb(1, 2);\n\t}\nend",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": "<C-v>jcab<Esc>0P",
+    "expected": {
+      "lines": [
+        "\tif (a) {",
+        "\t\tb(1, 2);",
+        "\tab}",
+        "enabd"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "\t\nen",
+      "regType": "block",
+      "mode": "n",
+      "changelist": "3:0 2:0|2"
+    }
+  },
+  {
+    "id": "block-put-split-tab",
+    "text": "\tab\tcd\n\tef gh\nij\nklmnop",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": "<C-v>jlyggp",
+    "expected": {
+      "lines": [
+        "\tijab\tcd",
+        "\tklef gh",
+        "ij",
+        "klmnop"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "ij\nkl",
+      "regType": "block",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "block-put-eol-count-gP",
+    "text": "\tab\tcd\n\tef gh\nij\nklmnop",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "<C-v>j$y3G2gP",
+    "expected": {
+      "lines": [
+        "\tab\tcd",
+        "\tef gh",
+        "i\tab\tcd\tab\tcdj",
+        "k\tef gh \tef gh lmnop"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 15
+      },
+      "reg": "\tab\tcd\n\tef gh",
+      "regType": "block",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "block-put-short-lines",
+    "text": "ab\n\ncd\nefgh\n123456",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "<C-v>2jly3Gp",
+    "expected": {
+      "lines": [
+        "ab",
+        "",
+        "cabd",
+        "e  fgh",
+        "1cd23456"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "ab\n\ncd",
+      "regType": "block",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "failed-j-keeps-col",
+    "text": "<div>\nplain words",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": ":1,2>><CR>jx",
+    "expected": {
+      "lines": [
+        "    <div>",
+        "    lain words"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 4
+      },
+      "reg": "p",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 1:4|2"
+    }
+  },
+  {
+    "id": "failed-block-2j-keeps-col",
+    "text": "<div class=\"a\"><span>text</span></div>\nplain 0x1f 007 -3 words",
+    "cursor": {
+      "row": 0,
+      "col": 16
+    },
+    "keys": "VggI<b><Esc>:1,2>><CR>\"ap<C-v>2jIX<Esc>",
+    "expected": {
+      "lines": [
+        "    <b><div class=\"a\"><span>text</span></div>",
+        "    Xplain 0x1f 007 -3 words"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 4
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 2:0|2"
+    }
+  },
+  {
+    "id": "block-eol-para-back",
+    "text": "<ul>\n  <li>one <b>two</b></li>\n  <li class=\"x\">three</li>\n</ul>",
+    "cursor": {
+      "row": 2,
+      "col": 19
+    },
+    "keys": "<C-v>${d",
+    "options": "ic",
+    "expected": {
+      "lines": [
+        "",
+        "</li>",
+        "e</li>",
+        "</ul>"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "<ul>\n  <li>one <b>two</b>\n  <li class=\"x\">thre",
+      "regType": "block",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "Vip-single-white-line-extends",
+    "text": "The quick\nthe lazy\n\nAnother paragraph here.\n\nlast",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": "Vipd",
+    "expected": {
+      "lines": [
+        "The quick",
+        "the lazy",
+        "",
+        "last"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "\nAnother paragraph here.\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "Vip-one-line-paragraph-extends",
+    "text": "a\n\nb",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "Vipd",
+    "expected": {
+      "lines": [
+        "b"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "a\n\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "Vipip-extends",
+    "text": "a\n\nb\n\nc",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": "Vipipd",
+    "expected": {
+      "lines": [
+        "a",
+        ""
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "b\n\nc\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "Vkip-extends-up",
+    "text": "a\nb\n\nc\nd\n\ne",
+    "cursor": {
+      "row": 4,
+      "col": 0
+    },
+    "keys": "Vkipd",
+    "expected": {
+      "lines": [
+        "a",
+        "b",
+        "",
+        "e"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "\nc\nd\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "Vj5ip-fails-at-end",
+    "text": "a\nb\n\nc\nd\n\ne",
+    "cursor": {
+      "row": 3,
+      "col": 0
+    },
+    "keys": "Vj5ipd",
+    "expected": {
+      "lines": [
+        "a",
+        "b",
+        ""
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "c\nd\n\ne\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "VipA-white-line",
+    "text": "The quick brown fox. It jumps over\nthe lazy dog! Then it rests.\n\nAnother paragraph here.",
+    "cursor": {
+      "row": 2,
+      "col": 0
+    },
+    "keys": "VipA<b><Esc><Esc>gi!<Esc>",
+    "expected": {
+      "lines": [
+        "The quick brown fox. It jumps over",
+        "the lazy dog! Then it rests.",
+        "",
+        "<b>!Another paragraph here."
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:3|1"
+    }
+  },
+  {
+    "id": "ai-ctrl-r-lines-indent",
+    "text": "x\n  log(a);",
+    "cursor": {
+      "row": 1,
+      "col": 0
+    },
+    "keys": "yyjddi<C-r>\"<Esc>",
+    "options": "ai",
+    "expected": {
+      "lines": [
+        "  log(a);",
+        "  x"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "  log(a);\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0 0:9|2"
+    }
+  },
+  {
+    "id": "ai-ctrl-r-strips-rest",
+    "text": "}\nreturn;\n  log(a);",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "yjGi<C-r>\"<Esc>",
+    "options": "ai",
+    "expected": {
+      "lines": [
+        "}",
+        "return;",
+        "}",
+        "return;",
+        "log(a);"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 0
+      },
+      "reg": "}\nreturn;\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "3:7|1"
+    }
+  },
+  {
+    "id": "ai-enter-changelist",
+    "text": "  ab  cd",
+    "cursor": {
+      "row": 0,
+      "col": 4
+    },
+    "keys": "i<CR><Esc>",
+    "options": "ai",
+    "expected": {
+      "lines": [
+        "  ab",
+        "  cd"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:4|1"
+    }
+  },
+  {
+    "id": "cc-ctrl-r-dot",
+    "text": "  abc\ndef\nghi",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": "yyjcc<C-r>\"<Esc>j.",
+    "expected": {
+      "lines": [
+        "  abc",
+        "def",
+        "",
+        "def",
+        ""
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 0
+      },
+      "reg": "ghi\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "1:3 3:3|2"
+    }
+  },
+  {
+    "id": "range-norm-dd-past-end",
+    "text": "abcdef\nabcdef\nabcdef\nabcdef",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": ":1,3norm dd<CR>",
+    "expected": {
+      "lines": [
+        "abcdef"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "abcdef\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "block-eol-redo-left-edge",
+    "text": "\tif (a) {\n\t\tb(1, 2);\n\t}\nend",
+    "cursor": {
+      "row": 3,
+      "col": 1
+    },
+    "keys": "<C-v>ge$U:2,3j<CR>.",
+    "options": "noet ts=4 sw=4",
+    "expected": {
+      "lines": [
+        "\tif (a) {",
+        "\t\tB(1, 2); }",
+        "eND"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:10 2:0 1:0|3"
+    }
+  },
+  {
+    "id": "block-eol-redo-delete",
+    "text": "abcdef\nxy\nabcdefgh\nab",
+    "cursor": {
+      "row": 0,
+      "col": 3
+    },
+    "keys": "<C-v>j$dj0fd.",
+    "expected": {
+      "lines": [
+        "ab",
+        "",
+        "",
+        "ab"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "xy\nabcdefgh",
+      "regType": "block",
+      "mode": "n",
+      "changelist": "0:1 1:0|2"
+    }
+  },
+  {
+    "id": "visual-gg-sol",
+    "text": "\tif (a) {\n\t\tb(1, 2);\n\t}\nend",
+    "cursor": {
+      "row": 0,
+      "col": 6
+    },
+    "keys": "<C-v>+gg<",
+    "options": "sol",
+    "expected": {
+      "lines": [
+        "\tif (a) {",
+        "\t\tb(1, 2);",
+        "\t}",
+        "end"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
   }
 ]

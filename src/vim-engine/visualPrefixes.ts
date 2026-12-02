@@ -1,5 +1,6 @@
 import { VimEditorState } from './types';
-import { getMaxCol } from './cursor';
+import { getFirstNonBlankCol, getMaxCol } from './cursor';
+import { getOptions } from './setOptionsCore';
 import { syncRegisters, putFromRegister } from './registers';
 import { nextTab, prevTab } from './tabEngine';
 import { deleteVisualSelection, failedVisualJoinCursor } from './visual';
@@ -10,8 +11,6 @@ import {
   TextObjectType,
   executeIndentObjectOperator,
   IndentObjectType,
-  executeParagraphObjectOperator,
-  ParagraphObjectType,
 } from './textObjects';
 import { toggleCommentRange } from './commentEngine';
 import { formatRange } from './formatEngine';
@@ -29,6 +28,7 @@ import {
 import { jumpGitHunk } from './gitSignsEngine';
 import { openFlashJump } from './flashJumpEngine';
 import { findAdjacentLowercaseMark } from './marks';
+import { selectParagraphVisual } from './visualParagraph';
 
 /**
  * Visual 모드 'z' 접두 명령 처리 (수평 스크롤 zh/zl/zH/zL/ze/zs, 수동 폴드 zf)
@@ -113,7 +113,11 @@ export function handleVisualGSubcommand(
         : 0;
       return {
         ...state,
-        cursor: { line: targetLine, col: Math.min(state.cursor.col, getMaxCol(state.lines[targetLine], 'VISUAL')) },
+        // nv_goto → beginline(BL_SOL | BL_FIX): 'startofline' 이면 첫 비공백 ('nostartofline' 은 curswant.ts 가 기억한 열로)
+        cursor: {
+          line: targetLine,
+          col: getOptions(state).startofline ? getFirstNonBlankCol(state.lines[targetLine]) : Math.min(state.cursor.col, getMaxCol(state.lines[targetLine], 'VISUAL')),
+        },
         pendingKeys: undefined,
       };
     }
@@ -223,7 +227,8 @@ export function handleVisualGSubcommand(
         // 합칠 줄이 없어 실패하면(마지막 줄) 커서는 연산 범위 시작에 남습니다 (Vim do_pending_operator).
         cursor: changed ? joined.cursor : failedVisualJoinCursor(state),
         lastVisualSelection: snap,
-        lastChangeKeys: changed ? gKeys : state.lastChangeKeys,
+        // 실패해도 `.` 대상 (do_pending_operator 의 prep_redo 가 먼저)
+        lastChangeKeys: gKeys,
       };
     }
     return { ...state, pendingKeys: undefined };
@@ -288,8 +293,8 @@ export function handleVisualTextObject(state: VimEditorState, key: string): VimE
       return executeIndentObjectOperator(state, 'v', `${modifier}${key}` as IndentObjectType, count);
     }
     if (key === 'p') {
-      // Vim current_par(): 비주얼에서 커서는 마지막 줄의 0열
-      return executeParagraphObjectOperator({ ...state, cursor: { ...state.cursor, col: 0 } }, 'v', `${modifier}p` as ParagraphObjectType, count) ?? ringBell(state);
+      // Vim current_par(): 여러 줄 선택은 넓히고, 아니면 줄 단위로 고르며 커서는 마지막 줄의 0열
+      return selectParagraphVisual(state, modifier === 'a', count);
     }
     const validTargets = ['w', 'W', '"', "'", '`', '(', ')', '[', ']', '{', '}', 'b', 'B', 't', 's', '<', '>', 'f', 'c', 'a'];
     if (validTargets.includes(key)) {

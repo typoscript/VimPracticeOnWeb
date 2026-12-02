@@ -3,6 +3,8 @@ import { clampCursor, getFirstNonBlankCol } from './cursor';
 import { pushUndoSnapshot } from './operators';
 import { getOptions } from './setEngine';
 import { registerEntryText } from './registerText';
+import { putBlockRegister } from './blockPut';
+import { tabstopOf } from './virtualColumn';
 
 export {
   macroKeysToRegisterText,
@@ -501,51 +503,15 @@ export function putFromRegister(
 
   if (rawClip.type === 'block') {
     const blockLines = rawClip.content.split('\n');
-    const blockWidth =
-      rawClip.blockWidth ?? Math.max(0, ...blockLines.map((l) => l.length));
-    const repeatCount = Math.max(1, count);
-    const currentLine = state.lines[line] ?? '';
-    const insertCol = isBefore ? col : (currentLine.length === 0 ? 0 : col + 1);
-
-    const nextLines = [...state.lines];
-    for (let i = 0; i < blockLines.length; i++) {
-      const rowIdx = line + i;
-      while (rowIdx >= nextLines.length) {
-        nextLines.push('');
-      }
-      const existingLine = nextLines[rowIdx];
-      const seg = blockLines[i];
-      if (seg.length === 0 && existingLine.length <= insertCol) {
-        continue;
-      }
-      const paddedPrefix =
-        existingLine.length < insertCol
-          ? existingLine.padEnd(insertCol, ' ')
-          : existingLine.slice(0, insertCol);
-      const suffix = existingLine.slice(insertCol);
-      const paddedUnit = seg.padEnd(blockWidth, ' ');
-      const inserted =
-        suffix.length > 0
-          ? paddedUnit.repeat(repeatCount)
-          : repeatCount > 1
-            ? paddedUnit.repeat(repeatCount - 1) + seg
-            : seg;
-      nextLines[rowIdx] = paddedPrefix + inserted + suffix;
-    }
-
-    const endRow = line + blockLines.length - 1;
-    const totalAddedWidth = blockWidth * repeatCount;
-    const nextCursor = options?.leaveCursorAfter
-      ? clampCursor(nextLines, { line: endRow, col: insertCol + totalAddedWidth }, 'NORMAL')
-      : clampCursor(nextLines, { line, col: insertCol }, 'NORMAL');
-
+    const blockWidth = rawClip.blockWidth ?? Math.max(0, ...blockLines.map((l) => l.length));
+    const put = putBlockRegister(state.lines, state.cursor, blockLines, blockWidth, !isBefore, count, tabstopOf(state), Boolean(options?.leaveCursorAfter));
     return {
       ...stateWithSnapshot,
-      lines: nextLines,
-      cursor: nextCursor,
+      lines: put.lines,
+      cursor: clampCursor(put.lines, put.cursor, 'NORMAL'),
       lastBracketMarks: {
-        start: { row: line, col: insertCol },
-        end: { row: endRow, col: Math.max(insertCol, insertCol + totalAddedWidth - 1) },
+        start: { row: line, col: put.startCol },
+        end: { row: put.endRow, col: Math.max(put.startCol, put.endCol) },
       },
       activeRegister: undefined,
       pendingKeys: undefined,

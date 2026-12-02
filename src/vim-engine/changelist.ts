@@ -339,7 +339,10 @@ function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string)
     // Ctrl-r 로 넣은 여러 줄은 첫 줄을 나눈 자리(open_line)도 기록합니다
     if (prev.insertRegisterPending && L - 1 > s) noteChange(w, s, (next.lines[s] ?? '').length);
     noteChange(w, L - 1, (next.lines[L - 1] ?? '').length);
-    if (next.cursor.col > 0) noteChange(w, L, 0);
+    // 'autoindent' 가 넣은 들여쓰기만 있으면(open_line 의 들여쓰기) 기록하지 않습니다
+    const opts = getOptions(next);
+    const onlyAutoIndent = (opts.autoindent || opts.smartindent) && !(next.lines[L] ?? '').slice(0, next.cursor.col).trim();
+    if (next.cursor.col > 0 && !onlyAutoIndent) noteChange(w, L, 0);
     // 마지막 줄의 글자는 자동 들여쓰기 뒤에서 한 묶음으로 들어갑니다
     if (prev.insertRegisterPending && typedRun?.line === L && typedRun.col > 0 && typedRun.col < next.cursor.col) noteChange(w, L, typedRun.col);
   } else if (insertJoinsLine(prev, next, key, hunks)) {

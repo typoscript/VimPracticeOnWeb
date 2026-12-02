@@ -550,7 +550,8 @@ export function handleVisualModeKey(
       // 합칠 줄이 없어 실패하면(마지막 줄) 커서는 연산 범위 시작에 남습니다 (Vim do_pending_operator).
       cursor: changed ? joined.cursor : failedVisualJoinCursor(state),
       lastVisualSelection: visualSnapshot,
-      lastChangeKeys: changed ? jKeys : state.lastChangeKeys,
+      // Vim do_pending_operator 는 연산 전에 prep_redo 하므로 합칠 줄이 없어 실패해도 `.` 대상입니다.
+      lastChangeKeys: jKeys,
     };
   }
 
@@ -659,7 +660,7 @@ export function handleVisualModeKey(
         nextBlockEol = true;
       } else if (
         nextBlockEol &&
-        (key === 'j' || key === 'k' || key === 'G' || key === '{' || key === '}' || key === 'ArrowDown' || key === 'ArrowUp')
+        (key === 'j' || key === 'k' || key === 'G' || key === 'ArrowDown' || key === 'ArrowUp')
       ) {
         nextCursor = { line: motionCursor.line, col: (state.lines[motionCursor.line] ?? '').length };
       } else {

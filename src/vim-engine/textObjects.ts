@@ -174,7 +174,7 @@ export function getTextObjectRange(
     // Vim current_word: 버퍼 맨 끝 빈 줄의 iw 는 앞 줄 마지막 글자부터 줄바꿈까지 고릅니다 (yiw 가 ".\n").
     if (lineText.length === 0 && objectType[0] === 'i' && cursor.line === lines.length - 1 && cursor.line > 0) {
       const prev = lines[cursor.line - 1] ?? '';
-      return { startLine: cursor.line - 1, startCol: Math.max(0, prev.length - 1), endLine: cursor.line, endCol: 0 };
+      return { startLine: cursor.line - 1, startCol: Math.max(0, prev.length - 1), endLine: cursor.line, endCol: 0, backward: true };
     }
     if (lineText.length === 0) return null;
     const isBigWord = objectType[1] === 'W';
@@ -582,6 +582,11 @@ export function executeTextObjectOperator(
     // VISUAL 모드 영역 지정 (v)
     if (operator === 'v') {
       const isMulti = startLine !== endLine;
+      // 버퍼 끝 빈 줄의 viw: Vim 은 앵커를 빈 줄에 두고 커서를 앞 줄 마지막 글자로 옮깁니다 (VIsual = start_pos).
+      const fresh = !curState.visualAnchor || (curState.visualAnchor.line === curState.cursor.line && curState.visualAnchor.col === curState.cursor.col);
+      if ('backward' in range && range.backward && fresh) {
+        return { ...curState, mode: 'VISUAL', visualAnchor: { line: endLine, col: 0 }, cursor: { line: startLine, col: startCol }, pendingKeys: undefined };
+      }
       return {
         ...curState,
         mode: 'VISUAL',
