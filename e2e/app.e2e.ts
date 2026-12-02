@@ -1,25 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { openApp, pressKeys } from './helpers';
 
 /**
  * 실제 브라우저에서만 확인할 수 있는 흐름을 검사합니다.
  * (jsdom 단위 테스트가 다루지 못하는 실제 keydown 처리, 브라우저 단축키 차단, 한글 IME 키 매핑, 지연 로딩 화면)
  */
-
-async function openApp(page: Page): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  await page.goto('./');
-  await expect(page.getByTestId('mission-title')).toContainText('1');
-  await expect(page.getByTestId('status-mode')).toContainText('NORMAL');
-  return errors;
-}
-
-async function pressKeys(page: Page, keys: string[]): Promise<void> {
-  for (const key of keys) await page.keyboard.press(key);
-}
 
 test('레슨 1 을 모범 풀이로 완료하면 클리어 배너가 뜨고 새로고침 후에도 기록이 남는다', async ({ page }) => {
   const errors = await openApp(page);
