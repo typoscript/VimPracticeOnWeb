@@ -8,6 +8,7 @@ import type { ChangeListHint, ChangeListItem, VimEditorState } from './types';
 import { clampCursor } from './cursor';
 import { getOptions } from './setOptionsCore';
 import { msg } from './messages';
+import { adjustTrackedCols, adjustTrackedLines, collectTrackedMarks, restoreUndoMarks, writeTrackedMarks, type TrackedMark } from './markAdjust';
 
 /** Vim JUMPLISTSIZE: 변경 목록 최대 길이 */
 export const CHANGELIST_SIZE = 100;
@@ -19,6 +20,8 @@ interface Work {
   cols: number;
   /** 실행 취소 때 마지막으로 기록할 줄 (Vim 이 이 변경을 여러 번 u_save 했을 때 가장 먼저 저장한 항목의 top + 1) */
   undoLine?: number;
+  /** 같은 규칙으로 함께 옮기는 마크·점프 목록·퀵픽스 위치 (markAdjust.ts) */
+  marks: TrackedMark[];
 }
 
 const item = (row: number, col: number): ChangeListItem => ({ row, col, line: row });
@@ -57,14 +60,19 @@ function adjustLines(w: Work, line1: number, line2: number, amount: number | nul
     const row = map(w.last.row, false);
     w.last = row === null ? null : row === w.last.row ? w.last : { row, col: w.last.col };
   }
+  adjustTrackedLines(w.marks, line1, line2, amount, after);
 }
 
-/** mark_col_adjust(): `row` 줄의 항목을 `toRow` 줄로 옮기고 열에 `colAmount` 를 더합니다 (J 가 이어 붙인 줄). */
-function moveRowInto(w: Work, row: number, toRow: number, colAmount: number): void {
-  const move = (p: { row: number; col: number }) =>
-    p.row === row ? { row: toRow, col: colAmount < 0 && p.col <= -colAmount ? 0 : p.col + colAmount } : p;
+/**
+ * mark_col_adjust(): `row` 줄의 항목을 `toRow` 줄로 옮기고 열에 `colAmount` 를 더합니다 (J 가 이어 붙인 줄).
+ * 지운 앞 공백(`spacesRemoved`) 안의 항목은 colAmount + spacesRemoved 로 갑니다.
+ */
+function moveRowInto(w: Work, row: number, toRow: number, colAmount: number, spacesRemoved = 0): void {
+  const col = (c: number) => (colAmount < 0 && c <= -colAmount ? 0 : c < spacesRemoved ? colAmount + spacesRemoved : c + colAmount);
+  const move = (p: { row: number; col: number }) => (p.row === row ? { row: toRow, col: col(p.col) } : p);
   w.list = w.list.map((e) => (e.row === row ? (({ row: r, col }) => item(r, col))(move(e)) : e));
   if (w.last) w.last = move(w.last);
+  adjustTrackedCols(w.marks, row, toRow, colAmount, spacesRemoved);
 }
 
 function commonPrefix(a: string, b: string): number {
@@ -242,6 +250,30 @@ function isSpecialBuffer(s: VimEditorState): boolean {
  * 안쪽 키 재생(`.`, `@q`, `:normal`)이 이미 기록했다면(changeListTick 이 바뀜) 다시 기록하지 않습니다.
  */
 export function recordChangeList(prev: VimEditorState, next: VimEditorState, key?: string): VimEditorState {
+  const out = recordChanges(prev, withVisualUndoMark(prev, next), key);
+  // u_undoredo(): 줄을 되돌리며 마크를 옮긴 뒤, 변경을 시작할 때의 소문자 마크·비주얼 선택을 되살립니다
+  const hint = next.changeListHint !== prev.changeListHint ? next.changeListHint : undefined;
+  return (hint?.kind === 'undo' || hint?.kind === 'redo') && hint.marks ? restoreUndoMarks(out, hint.marks) : out;
+}
+
+/**
+ * 비주얼 연산은 비주얼을 끝내(end_visual_mode, b_visual 저장) 뒤 u_save 하므로, 실행 취소 기록의 uh_visual 은 이번 선택입니다.
+ * 엔진은 선택을 연산 뒤에 남기므로 이번 키가 새로 만든 실행 취소 기록에 그 선택을 적어 둡니다.
+ */
+function withVisualUndoMark(prev: VimEditorState, next: VimEditorState): VimEditorState {
+  // `.` 반복 중이면 b_visual 은 반복 전 선택 그대로입니다
+  const dot = next.dotSavedVisual;
+  const vis = (dot ? dot.sel : next.lastVisualSelection) ?? undefined;
+  const stack = next.undoStack ?? [];
+  const top = stack[stack.length - 1];
+  if (!top || top === prev.undoStack?.[prev.undoStack.length - 1] || top.undoMarks?.visual === vis) return next;
+  if (!dot && (!vis || vis === prev.lastVisualSelection)) return next;
+  const { visual: _old, ...rest } = top.undoMarks ?? {};
+  const undoMarks = vis ? { ...rest, visual: vis } : Object.keys(rest).length > 0 ? rest : undefined;
+  return { ...next, undoStack: [...stack.slice(0, -1), { ...top, undoMarks }] };
+}
+
+function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string): VimEditorState {
   const hint = next.changeListHint !== prev.changeListHint ? next.changeListHint : undefined;
   let out = next.changeListHint ? { ...next, changeListHint: undefined } : next;
   const sameBuffer =
@@ -263,6 +295,7 @@ export function recordChangeList(prev: VimEditorState, next: VimEditorState, key
     newChange: Boolean(out.changeListNewChange),
     last: out.lastChangeMark ? { ...out.lastChangeMark } : null,
     cols: tw > 0 ? tw : 79,
+    marks: collectTrackedMarks(prev, out),
   };
   const ctx: Ctx = { prev, next, key };
   if (undoing && hunks.length === 0) {
@@ -353,7 +386,7 @@ export function recordChangeList(prev: VimEditorState, next: VimEditorState, key
     }
   }
   const recorded: VimEditorState = {
-    ...out,
+    ...writeTrackedMarks(out, w.marks),
     changeList: w.list,
     changeIndex: w.list.length,
     changeListNewChange: w.newChange || undefined,
@@ -494,15 +527,28 @@ function applyJoin(w: Work, ctx: Ctx, line: number, count: number, col: number, 
   let pos = Math.min(col, joined.length);
   for (let k = 1; k <= count; k++) {
     const old = ctx.prev.lines[line + k] ?? '';
-    const body = old.replace(/^\s+/, '');
-    const at = body ? joined.indexOf(body, pos) : -1;
-    const start = at >= 0 ? at : pos;
-    moveRowInto(w, line + k, line, raw ? col : start - (old.length - body.length));
-    pos = start + body.length;
+    if (raw) {
+      moveRowInto(w, line + k, line, col);
+      continue;
+    }
+    // do_join: 붙는 줄의 앞 공백(과 'fo' j 의 주석 리더) removed 글자를 지우고 sep 칸의 공백을 넣습니다.
+    // 지운 글자 수는 남은 글자가 이음 자리 바로 뒤(공백 0~2칸)에 나타나는 가장 짧은 앞부분입니다.
+    const { start, removed } = joinedBodyStart(joined, pos, old);
+    moveRowInto(w, line + k, line, start - removed, removed - (start - pos));
+    pos = start + old.length - removed;
   }
   noteChange(w, line, col);
   adjustLines(w, line + 1, line + count, null, -count);
   noteChange(w, line + 1, 0);
+}
+
+/** J 가 붙인 줄 `old` 의 글자가 `joined` 의 `pos` 뒤 어디서 시작하는지와 앞에서 지운 글자 수 */
+function joinedBodyStart(joined: string, pos: number, old: string): { start: number; removed: number } {
+  for (let r = 0; r < old.length && !/[\p{L}\p{N}_]/u.test(old[r - 1] ?? ''); r++) {
+    const at = joined.indexOf(old.slice(r), pos);
+    if (at >= pos && at <= pos + 2 && /^ *$/.test(joined.slice(pos, at))) return { start: at, removed: r };
+  }
+  return { start: pos, removed: old.length };
 }
 
 /** do_move() (:m): 옮긴 줄의 항목은 줄을 따라가고, 기록은 임시 위치(버퍼 끝) 두 번과 최종 위치 한 번입니다. 모두 1 기준. */

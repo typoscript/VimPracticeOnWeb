@@ -139,6 +139,11 @@ export interface StateSnapshot {
   changeListUndoLines?: number[];
   /** 다시 실행 때 줄만 더한 덩어리의 모호한 자리를 맞출 줄 (원래 변경이 변경 목록에 마지막으로 남긴 줄) */
   changeListRedoLine?: number;
+  /**
+   * 이 변경을 시작할 때의 소문자 마크와 직전 비주얼 선택 (Vim uh_namedm·uh_visual). 실행 취소·다시 실행이 줄을 되돌린 뒤
+   * 되살립니다 (markAdjust.ts). 다시 실행 스택 항목에는 실행 취소 직전의 값이 들어갑니다.
+   */
+  undoMarks?: { named?: Record<string, MarkPosition>; visual?: LastVisualSelection };
 }
 
 export interface MarkPosition {
@@ -613,9 +618,9 @@ export type ChangeListHint =
   | { kind: 'move'; line1: number; line2: number; dest: number; undoLine?: number }
   | { kind: 'each' }
   /** whole: 범위 전체를 한 u_entry 로 저장한 변경(savedRange, :sort 등) — 되돌린 줄을 한 덩어리로 봅니다 */
-  | { kind: 'undo'; thenLine?: number; lines?: number[]; whole?: boolean }
-  /** line: 원래 변경이 남긴 줄 (줄만 더한 덩어리의 모호한 자리를 맞출 때만 씀) */
-  | { kind: 'redo'; lines?: number[]; line?: number; whole?: boolean };
+  | { kind: 'undo'; thenLine?: number; lines?: number[]; whole?: boolean; marks?: StateSnapshot['undoMarks'] }
+  /** line: 원래 변경이 남긴 줄 (줄만 더한 덩어리의 모호한 자리를 맞출 때만 씀). marks: 조정 뒤 되살릴 마크 */
+  | { kind: 'redo'; lines?: number[]; line?: number; whole?: boolean; marks?: StateSnapshot['undoMarks'] };
 
 
 export interface ViewportState {
@@ -963,6 +968,11 @@ export interface VimEditorState {
   lastBracketMarks?: { start: { row: number; col: number }; end: { row: number; col: number } } | null;
   /** 직전 비주얼 모드 선택 영역 정보 (gv, '<, '> 복구용) */
   lastVisualSelection?: LastVisualSelection | null;
+  /**
+   * `.` 반복 중 잠시 보관한 반복 전 비주얼 선택. Vim 의 비주얼 반복(redo_VIsual)은 b_visual 을 바꾸지 않으므로, 반복이 끝나면
+   * 이 값(그동안 줄 변경에 맞춰 markAdjust.ts 가 옮김)으로 되돌립니다.
+   */
+  dotSavedVisual?: { sel: LastVisualSelection | null };
   /** 버퍼 텍스트 변경 위치 히스토리 목록 (g;, g, 순회용) */
   changeList?: ChangeListItem[];
   /** changeList 현재 인덱스 (목록 길이면 마지막 변경 뒤) */

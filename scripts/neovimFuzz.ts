@@ -1,9 +1,10 @@
 /**
  * 실제 Neovim 과 엔진을 무작위 키 시퀀스로 비교하는 퍼저입니다.
  *
- *   npm run fuzz:neovim -- [--cases 1500] [--seed 1] [--profile basic|wide] [--changelist] [--out path.json]
+ *   npm run fuzz:neovim -- [--cases 1500] [--seed 1] [--profile basic|wide] [--changelist] [--marks] [--out path.json]
  *
  * `--changelist` 는 변경 목록(getchangelist(): 항목 줄·열과 현재 위치)도 비교합니다 (g; g, 없이도 기록 차이를 찾음).
+ * `--marks` 는 소문자 마크(줄·열)와 '< '> 의 줄도 비교합니다 (mark_adjust: 줄 추가·삭제·잇기·이동·실행 취소 뒤 마크 위치).
  *
  * `--profile wide` 는 블록 비주얼 I/A/c/r/>, 문자·줄 단위 비주얼 I/A, 태그·꺾쇠 객체, gJ·gv·gi·g; g,, 입력 모드 Ctrl-r/Ctrl-w/Ctrl-u/Ctrl-t/Ctrl-d,
  * :normal 변형, R, xp·ddp, 그리고 케이스마다 옵션 묶음(ai, sol, ww=h,l, nows, sw=4 …, scripts/neovimFuzzWide.ts)을 더합니다.
@@ -17,7 +18,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { configureVimEngine, executeCommandLine, handleKey, registerEntryText } from '../src/vim-engine';
+import { configureVimEngine, executeCommandLine, handleKey, registerEntryText, resolveMarkPosition } from '../src/vim-engine';
 import type { VimEditorState } from '../src/vim-engine';
 import { WIDE_OPTION_SETS, WIDE_TEXTS, randomWideCommand } from './neovimFuzzWide';
 import type { WideContext } from './neovimFuzzWide';
@@ -80,6 +81,7 @@ let sawMark = false;
 let sawMacro = false;
 let profile: 'basic' | 'wide' = 'basic';
 let compareChangelist = false;
+let compareMarks = false;
 const wideCtx: WideContext = { sawVisual: false, sawInsert: false, sawChange: false };
 
 function randomExtendedCommand(rng: Rng): string {
@@ -202,6 +204,8 @@ interface Snapshot {
   steps?: StepSnapshot[];
   /** 변경 목록 "줄:열 …|현재 위치" (--changelist) */
   cl?: string;
+  /** 소문자 마크 "a=줄:열 …" 와 '< '> 줄 (--marks) */
+  mk?: string;
 }
 
 function runEngine(c: FuzzCase): Snapshot {
@@ -218,14 +222,28 @@ function runEngine(c: FuzzCase): Snapshot {
       if (s.mode === 'NORMAL' && s.pendingKeys && /^[1-9][0-9]*$/.test(s.pendingKeys)) s = { ...s, pendingKeys: undefined };
       // Neovim 쪽과 같게, 명령이 끝났는데 NORMAL 이 아니면 Esc 를 누릅니다.
       if (s.mode !== 'NORMAL') s = handleKey(s, 'Escape');
-      steps.push({ lines: s.lines, cursor: { row: s.cursor.line, col: s.cursor.col }, reg: regText(s), cl: changeListText(s) });
+      steps.push({ lines: s.lines, cursor: { row: s.cursor.line, col: s.cursor.col }, reg: regText(s), cl: changeListText(s), mk: marksText(s) });
     }
   } catch (e) {
     return { lines: [], cursor: { row: -1, col: -1 }, reg: '', regType: 'char', error: String(e) };
   }
   const entry = s.registers?.['"'];
   const type = entry?.type === 'line' ? 'line' : entry?.type === 'block' ? 'block' : 'char';
-  return { lines: s.lines, cursor: { row: s.cursor.line, col: s.cursor.col }, reg: regText(s), regType: entry ? type : 'char', steps, cl: changeListText(s) };
+  return { lines: s.lines, cursor: { row: s.cursor.line, col: s.cursor.col }, reg: regText(s), regType: entry ? type : 'char', steps, cl: changeListText(s), mk: marksText(s) };
+}
+
+/** 소문자 마크(줄:열, 0 기준)와 '< '> 의 줄. '< '> 의 열은 줄 단위 비주얼에서 Vim 이 MAXCOL 이라 비교하지 않습니다. */
+function marksText(s: VimEditorState): string {
+  const parts: string[] = [];
+  for (const ch of 'abcdefghijklmnopqrstuvwxyz') {
+    const m = s.marks?.[ch];
+    if (m) parts.push(`${ch}=${m.row}:${m.col}`);
+  }
+  for (const ch of ['<', '>']) {
+    const m = resolveMarkPosition(s, ch);
+    if (m) parts.push(`${ch}=${m.row}`);
+  }
+  return parts.join(' ');
 }
 
 function changeListText(s: VimEditorState): string {
@@ -244,12 +262,13 @@ interface StepSnapshot {
   cursor: { row: number; col: number };
   reg: string;
   cl?: string;
+  mk?: string;
 }
 
 /** 처음으로 상태가 달라진 명령의 번호 (없으면 -1). */
 function firstDivergence(a: StepSnapshot[] = [], b: StepSnapshot[] = []): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (JSON.stringify(a[i].lines) !== JSON.stringify(b[i].lines) || a[i].cursor.row !== b[i].cursor.row || a[i].cursor.col !== b[i].cursor.col || a[i].reg !== b[i].reg || (compareChangelist && a[i].cl !== b[i].cl)) return i;
+    if (JSON.stringify(a[i].lines) !== JSON.stringify(b[i].lines) || a[i].cursor.row !== b[i].cursor.row || a[i].cursor.col !== b[i].cursor.col || a[i].reg !== b[i].reg || (compareChangelist && a[i].cl !== b[i].cl) || (compareMarks && a[i].mk !== b[i].mk)) return i;
   }
   return -1;
 }
@@ -283,9 +302,22 @@ for _, c in ipairs(cases) do
     for _, e in ipairs(cl[1]) do table.insert(parts, (e.lnum - 1) .. ":" .. e.col) end
     return table.concat(parts, " ") .. "|" .. cl[2]
   end
+  local function mktext()
+    local parts = {}
+    for i = 0, 25 do
+      local ch = string.char(97 + i)
+      local p = vim.fn.getpos("'" .. ch)
+      if p[2] > 0 then table.insert(parts, ch .. "=" .. (p[2] - 1) .. ":" .. (p[3] - 1)) end
+    end
+    for _, ch in ipairs({ "<", ">" }) do
+      local p = vim.fn.getpos("'" .. ch)
+      if p[2] > 0 then table.insert(parts, ch .. "=" .. (p[2] - 1)) end
+    end
+    return table.concat(parts, " ")
+  end
   local function snap()
     local cur = vim.api.nvim_win_get_cursor(0)
-    return { lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), cursor = { row = cur[1] - 1, col = cur[2] }, reg = vim.fn.getreg('"'), cl = cltext() }
+    return { lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), cursor = { row = cur[1] - 1, col = cur[2] }, reg = vim.fn.getreg('"'), cl = cltext(), mk = mktext() }
   end
   local ok, err = pcall(function()
     for _, cmd in ipairs(c.commands) do
@@ -306,6 +338,7 @@ for _, c in ipairs(cases) do
     error = (not ok) and tostring(err) or nil,
     steps = steps,
     cl = cltext(),
+    mk = mktext(),
   })
 end
 local f = io.open(_G.arg[2], "w"); f:write(vim.json.encode(results)); f:close()
@@ -328,6 +361,7 @@ function diffKinds(a: Snapshot, b: Snapshot): string[] {
   if (a.cursor.row !== b.cursor.row || a.cursor.col !== b.cursor.col) kinds.push('cursor');
   if (a.reg !== b.reg || (a.reg !== '' && a.regType !== b.regType)) kinds.push('register');
   if (compareChangelist && a.cl !== b.cl) kinds.push('changelist');
+  if (compareMarks && a.mk !== b.mk) kinds.push('marks');
   return kinds;
 }
 
@@ -341,6 +375,7 @@ async function main(): Promise<void> {
   const seed = Number(opt('seed', '1'));
   profile = opt('profile', 'basic') === 'wide' ? 'wide' : 'basic';
   compareChangelist = args.includes('--changelist');
+  compareMarks = args.includes('--marks');
   const outPath = opt('out', path.join(os.tmpdir(), `neovim-fuzz-${profile === 'wide' ? 'wide-' : ''}${seed}.json`));
 
   const cases = generateCases(count, seed);

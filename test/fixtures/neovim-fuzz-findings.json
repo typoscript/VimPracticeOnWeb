@@ -20066,5 +20066,1009 @@
       "mode": "n",
       "changelist": "0:2|1"
     }
+  },
+  {
+    "id": "fzw-6-1056",
+    "text": "ab\ncd ef\nghij\nk",
+    "cursor": {
+      "row": 0,
+      "col": 1
+    },
+    "keys": "ma\"_dd3gg`a",
+    "options": "nojs",
+    "expected": {
+      "lines": [
+        "cd ef",
+        "ghij",
+        "k"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-shift-after-O",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "maggOx<Esc>`a",
+    "expected": {
+      "lines": [
+        "x",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-shift-after-dd",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "magg\"_2dd`a",
+    "expected": {
+      "lines": [
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-deleted-range",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "mak\"_3ddG`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-shift-p-linewise",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "maggyyp`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "a1 one\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-shift-insert-enter",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "maggA<CR>x<CR>y<Esc>`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "x",
+        "y",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-split-line-stays",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 4
+    },
+    "keys": "ma0i<CR><Esc>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-ex-d",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 1
+    },
+    "keys": "ma:2,3d<CR>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "b2 two\nc3 three\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-ex-d-deleted",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 1
+    },
+    "keys": "ma:4,5d<CR>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "d4 four\ne5 five\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "mark-global-d",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 1
+    },
+    "keys": "ma:g/[abc]/d<CR>G`a",
+    "expected": {
+      "lines": [
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "c3 three\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-join-J",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 3
+    },
+    "keys": "makJ0`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 10
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-join-gJ",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 3
+    },
+    "keys": "makgJ0`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 twoc3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 9
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-join-3J",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 3
+    },
+    "keys": "mak3J0`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two c3 three d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 10
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-join-leading-space",
+    "text": "one\n   two three\nfour",
+    "cursor": {
+      "row": 1,
+      "col": 1
+    },
+    "keys": "makJ0`a",
+    "expected": {
+      "lines": [
+        "one two three",
+        "four"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-join-ex",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 1
+    },
+    "keys": "ma:1,2j<CR>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-move-up",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "ma:3m0<CR>G`a",
+    "expected": {
+      "lines": [
+        "c3 three",
+        "a1 one",
+        "b2 two",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-move-down",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 1
+    },
+    "keys": "ma:1m$<CR>gg`a",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven",
+        "a1 one"
+      ],
+      "cursor": {
+        "row": 6,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-move-between",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 1
+    },
+    "keys": "ma:2,3m6<CR>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "b2 two",
+        "c3 three",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-copy-t",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "ma:3t0<CR>G`a",
+    "expected": {
+      "lines": [
+        "c3 three",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-sub-newline",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 1
+    },
+    "keys": "mak:s/ /\\r/<CR>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4",
+        "four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 5,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:0|1"
+    }
+  },
+  {
+    "id": "mark-undo-restores",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "ma\"_ddugg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-undo-shift",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "maggOx<Esc>ugg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-redo-deletes",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "ma\"_dduG<C-r>gg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-undo-join",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 3
+    },
+    "keys": "makJugg`a",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 3
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-set-after-change-undo",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 1
+    },
+    "keys": "Ox<Esc>3Gmbugg`b",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-macro-undo",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 3,
+      "col": 1
+    },
+    "keys": "maggqq\"_ddq2@qugg`a",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "2:0 0:0|2"
+    }
+  },
+  {
+    "id": "mark-upper-nodel",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "mAk\"_3ddG`A",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0|1"
+    }
+  },
+  {
+    "id": "mark-upper-shift",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "mAggOx<Esc>`A",
+    "expected": {
+      "lines": [
+        "x",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 3,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-insert-caret-shift",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "ix<Esc>ggOy<Esc>G`^",
+    "expected": {
+      "lines": [
+        "y",
+        "a1 one",
+        "b2 two",
+        "cx3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "3:1 0:0|2"
+    }
+  },
+  {
+    "id": "mark-pcmark-shift",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 3,
+      "col": 1
+    },
+    "keys": "gg3jggOx<Esc>``",
+    "expected": {
+      "lines": [
+        "x",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-visual-shift-gv",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "vjl<Esc>gg\"_ddgvd",
+    "expected": {
+      "lines": [
+        "b2 two",
+        "cfour",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 1
+      },
+      "reg": "3 three\nd4 ",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0 2:0|2"
+    }
+  },
+  {
+    "id": "mark-visual-nodel-gv",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "Vj<Esc>k\"_2ddgvd",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "e5 five\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-visual-jump",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "vj<Esc>ggOx<Esc>`>",
+    "expected": {
+      "lines": [
+        "x",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 4,
+        "col": 1
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-visual-undo",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 2,
+      "col": 1
+    },
+    "keys": "Vjdggvj<Esc>ugvd",
+    "expected": {
+      "lines": [
+        "a1 one",
+        "b2 two",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 1
+      },
+      "reg": "c3 three\nd4 four\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "2:0|1"
+    }
+  },
+  {
+    "id": "mark-jumplist-shift",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 4,
+      "col": 2
+    },
+    "keys": "ggOx<Esc>G<C-o><C-o>",
+    "expected": {
+      "lines": [
+        "x",
+        "a1 one",
+        "b2 two",
+        "c3 three",
+        "d4 four",
+        "e5 five",
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 5,
+        "col": 2
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "0:0|1"
+    }
+  },
+  {
+    "id": "mark-dot-keeps-visual",
+    "text": "a1 one\nb2 two\nc3 three\nd4 four\ne5 five\nf6 six\ng7 seven",
+    "cursor": {
+      "row": 0,
+      "col": 0
+    },
+    "keys": "Vjdj.gvd",
+    "expected": {
+      "lines": [
+        "f6 six",
+        "g7 seven"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0
+      },
+      "reg": "c3 three\n",
+      "regType": "line",
+      "mode": "n",
+      "changelist": "0:0 0:0|2"
+    }
+  },
+  {
+    "id": "fzw-1-722",
+    "text": "function greet(name) {\n  return \"Hello, \" + name;\n}\n\nconst x = [1, 2, 3];",
+    "cursor": {
+      "row": 0,
+      "col": 15
+    },
+    "keys": "<C-v>j2J-gvU",
+    "options": "sr",
+    "expected": {
+      "lines": [
+        "function greet(NAME) { RETURN \"HELLO, \" + name;",
+        "}",
+        "",
+        "const x = [1, 2, 3];"
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 15
+      },
+      "reg": "",
+      "regType": "char",
+      "mode": "n",
+      "changelist": "1:0 0:0|2"
+    }
   }
 ]

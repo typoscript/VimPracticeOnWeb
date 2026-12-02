@@ -37,8 +37,9 @@ export const ENGINE_CHUNK_LAYERS: ReadonlyArray<{ name: string; files: readonly 
       'windowTreeLayout.ts',
       'windowTree.ts',
       'bufferLocalState.ts',
-      // 변경 목록(g; g, :changes)·'. 마크 (Vim changed_common, 코어 파일만 import)
+      // 변경 목록(g; g, :changes)·'. 마크 (Vim changed_common)와 마크 조정(mark_adjust, markAdjust.ts) — 코어 파일만 import
       'changelist.ts',
+      'markAdjust.ts',
       // `=` 의 C 들여쓰기 (다른 엔진 파일을 import 하지 않는 순수 로직)
       'cindentScan.ts',
       'cindentRules.ts',

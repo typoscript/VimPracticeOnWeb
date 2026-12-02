@@ -53,10 +53,17 @@ function joinMacroUndo(before: VimEditorState, after: VimEditorState): VimEditor
   const pushed = pushUndoSnapshot({ ...after, ...undoFields, lines: before.lines, cursor: stack[base.length].cursor });
   // 안쪽 변경별 실행 취소 줄을 남겨 u / Ctrl-r 이 Vim 처럼 항목마다 변경 목록에 기록하게 합니다 (changelist.ts)
   const inner = stack.slice(base.length).flatMap((snap) => snap.changeListUndoLines ?? (snap.changeListUndoLine !== undefined ? [snap.changeListUndoLine] : []));
-  const joinedStack = pushed.undoStack ?? [];
-  const joined = stack.slice(base.length).every((snap) => snap.changeListUndoLines || snap.changeListUndoLine !== undefined)
-    ? { ...pushed, undoStack: [...joinedStack.slice(0, -1), { ...joinedStack[joinedStack.length - 1], changeListUndoLine: inner[0], changeListUndoLines: inner }] }
+  // 되살릴 마크(uh_namedm·uh_visual)는 첫 변경을 시작할 때의 것입니다 (markAdjust.ts)
+  const firstMarks = stack[base.length].undoMarks;
+  const pushedStack = pushed.undoStack ?? [];
+  const top = pushedStack[pushedStack.length - 1];
+  const withMarks = top && top !== base[base.length - 1]
+    ? { ...pushed, undoStack: [...pushedStack.slice(0, -1), { ...top, undoMarks: firstMarks }] }
     : pushed;
+  const joinedStack = withMarks.undoStack ?? [];
+  const joined = stack.slice(base.length).every((snap) => snap.changeListUndoLines || snap.changeListUndoLine !== undefined)
+    ? { ...withMarks, undoStack: [...joinedStack.slice(0, -1), { ...joinedStack[joinedStack.length - 1], changeListUndoLine: inner[0], changeListUndoLines: inner }] }
+    : withMarks;
   const {
     undoStack, redoStack, undoTreeNodes, currentUndoSeq, maxUndoSeq,
     undoTimeHistory, undoTimeIndex, undoJoinMerged, pendingUndoJoin, lastActionWasUndo,
@@ -266,7 +273,9 @@ export function handleNormalMacroAndDot(
     if (state.pendingKeys) {
       replayKeys = withDotRepeatCount(replayKeys, Number(state.pendingKeys));
     }
-    let curState: VimEditorState = { ...state, pendingKeys: undefined };
+    // Vim redo_VIsual 은 '< '>(b_visual)를 바꾸지 않습니다: 반복 전 선택을 보관했다가(줄 변경에 맞춰 옮겨짐) 되돌립니다
+    const outerDot = !state.dotSavedVisual;
+    let curState: VimEditorState = { ...state, pendingKeys: undefined, ...(outerDot ? { dotSavedVisual: { sel: state.lastVisualSelection ?? null } } : {}) };
     // 블록·여러 줄 문자 단위 비주얼 반복은 같은 크기의 영역을 직접 다시 고릅니다 (짧은 줄에서도 너비 유지).
     const reselect = reselectVisualForRedo(curState, replayKeys);
     if (reselect) curState = reselect.state;
@@ -275,6 +284,7 @@ export function handleNormalMacroAndDot(
       if (curState.bell) break;
     }
     if (reselect) curState = reselect.restore(curState);
+    if (outerDot) curState = { ...curState, lastVisualSelection: curState.dotSavedVisual?.sel ?? null, dotSavedVisual: undefined };
     return { ...curState, lastChangeKeys: replayKeys };
   }
 

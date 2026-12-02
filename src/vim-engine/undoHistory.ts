@@ -5,6 +5,7 @@ import { clampCursor, getFirstNonBlankCol } from './cursor';
 import { getOptions } from './setOptionsCore';
 import { areLinesEqual, ensureUndoTreeInitialized, recordUndoTreeChange, jumpUndoSeq } from './undoTreeEngine';
 import { msg } from './messages';
+import { undoMarksOf } from './markAdjust';
 
 const MAX_HISTORY = 50;
 
@@ -23,9 +24,11 @@ export function pushUndoSnapshot(state: VimEditorState): VimEditorState {
   // 상태 변경 전 Undo Tree 루트 및 기존 버퍼 변경사항 확정 기록
   const treeState = recordUndoTreeChange(ensureUndoTreeInitialized(state));
 
+  const undoMarks = undoMarksOf(treeState);
   const currentSnapshot: StateSnapshot = {
     lines: [...treeState.lines],
     cursor: { ...treeState.cursor },
+    ...(undoMarks ? { undoMarks } : {}),
   };
 
   const nextUndo = [...(treeState.undoStack ?? []), currentSnapshot];
@@ -239,6 +242,7 @@ export function undo(state: VimEditorState): VimEditorState {
     cursor: { ...state.cursor },
     header: { cursor: { ...lastSnapshot.cursor }, savedRange: lastSnapshot.savedRange, undoLine: lastSnapshot.undoLine },
     ...changeListUndoFields(lastSnapshot),
+    ...swappedUndoMarks(state, lastSnapshot),
   };
 
   const nextRedo = [...(state.redoStack ?? []), currentSnapshot];
@@ -270,7 +274,7 @@ export function undo(state: VimEditorState): VimEditorState {
     pendingUndoJoin: undefined,
     lastActionWasUndo: true,
     changeListSynced: true,
-    changeListHint: { kind: 'undo', thenLine: lastSnapshot.changeListUndoLine, lines: lastSnapshot.changeListUndoLines, ...(lastSnapshot.savedRange ? { whole: true } : {}) },
+    changeListHint: { kind: 'undo', thenLine: lastSnapshot.changeListUndoLine, lines: lastSnapshot.changeListUndoLines, ...(lastSnapshot.savedRange ? { whole: true } : {}), ...(lastSnapshot.undoMarks ? { marks: lastSnapshot.undoMarks } : {}) },
     commandMessage: describeUndoRedo(
       state.lines,
       lastSnapshot.lines,
@@ -279,6 +283,17 @@ export function undo(state: VimEditorState): VimEditorState {
       state.undoTreeNodes?.[undoneSeq]?.timestamp
     ),
   };
+}
+
+/**
+ * u_undoredo(): 되살릴 마크(uh_namedm)가 있으면 실행 취소 직전의 소문자 마크로 바꿔 반대쪽 기록에 넘기고, 비주얼 선택은
+ * 되살릴 것이 있을 때만 바꿉니다 (markAdjust.ts 의 restoreUndoMarks 가 되살림).
+ */
+function swappedUndoMarks(state: VimEditorState, popped: StateSnapshot): Pick<StateSnapshot, 'undoMarks'> {
+  const now = undoMarksOf(state);
+  const named = now?.named;
+  const visual = popped.undoMarks?.visual ? now?.visual : undefined;
+  return named || visual ? { undoMarks: { ...(named ? { named } : {}), ...(visual ? { visual } : {}) } } : {};
 }
 
 /** 실행 취소·다시 실행으로 옮기는 기록에 변경 목록용 실행 취소 줄을 그대로 넘깁니다 */
@@ -308,6 +323,7 @@ export function redo(state: VimEditorState): VimEditorState {
       ? { lines: [...state.lines], cursor: { ...header.cursor }, ...(header.savedRange ? { savedRange: header.savedRange } : {}) }
       : { lines: [...state.lines], cursor: { ...state.cursor } }),
     ...changeListUndoFields(nextSnapshot),
+    ...swappedUndoMarks(state, nextSnapshot),
   };
   const redoCursor = header
     ? undoCursorPosition(state, { lines: nextSnapshot.lines, cursor: header.cursor, ...(header.savedRange ? { savedRange: header.savedRange } : {}) })
@@ -341,7 +357,7 @@ export function redo(state: VimEditorState): VimEditorState {
     undoTimeIndex: timeIdx,
     pendingKeys: undefined,
     changeListSynced: true,
-    changeListHint: { kind: 'redo', lines: nextSnapshot.changeListUndoLines, line: nextSnapshot.changeListRedoLine, ...(nextSnapshot.header?.savedRange ? { whole: true } : {}) },
+    changeListHint: { kind: 'redo', lines: nextSnapshot.changeListUndoLines, line: nextSnapshot.changeListRedoLine, ...(nextSnapshot.header?.savedRange ? { whole: true } : {}), ...(nextSnapshot.undoMarks ? { marks: nextSnapshot.undoMarks } : {}) },
     commandMessage: describeUndoRedo(
       state.lines,
       nextSnapshot.lines,
