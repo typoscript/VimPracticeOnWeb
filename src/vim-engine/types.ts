@@ -903,8 +903,21 @@ export interface VimEditorState {
   digraphPending?: string | null;
   /** 현재 INSERT 세션 동안 입력된 텍스트 누적 (Ctrl-a / ". 레지스터용) */
   currentInsertText?: string;
+  /**
+   * currentInsertText 안에서 'expandtab'·'softtabstop' 으로 공백이 된 Tab 키 자리 ({at, len}).
+   * Vim 은 친 키(Tab)를 마지막 입력으로 남기므로 `".`·Ctrl-a 는 이 자리를 Tab 으로 되돌립니다 (insertTabSpans.ts).
+   */
+  currentInsertTabs?: readonly { at: number; len: number }[];
   /** 직전 완료된 INSERT 세션에서 입력된 텍스트 (Insert Ctrl-a, Ctrl-@, ". 레지스터용) */
   lastInsertedText?: string;
+  /** 지금 INSERT 세션의 키가 currentChangeKeys 에서 시작하는 자리 (앞은 A·cw·3i 같은 명령 키) */
+  insertKeysStart?: number;
+  /** 마지막 입력의 키 (BS·Ctrl-w 처럼 글자가 아닌 키가 섞였을 때만, text 는 그때의 lastInsertedText; insertTabSpans.ts) */
+  lastInsertKeys?: { keys: readonly string[]; text: string | undefined };
+  /** `*` / `#` 로 정한 검색 패턴 (Vim spats[0].no_scs: 이 패턴의 n / N 은 'smartcase' 를 쓰지 않음) */
+  noSmartcaseQuery?: string;
+  /** lastInsertedText 안에서 친 Tab 키의 자리 (Ctrl-a 가 다시 칠 Tab; 나머지 Tab 은 Ctrl-v 로 넣은 글자라 그대로 넣음) */
+  lastInsertedTabs?: readonly number[];
   /** 사용자 정의 Ex 명령 (:command! Name ...) */
   userCommands?: Record<string, UserCommand>;
   /** :nohlsearch 로 검색 하이라이트를 잠시 끈 상태 (다음 검색·n·N·*·# 에서 해제) */

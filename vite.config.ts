@@ -41,6 +41,8 @@ export const ENGINE_CHUNK_LAYERS: ReadonlyArray<{ name: string; files: readonly 
       'lineDiff.ts',
       'changelist.ts',
       'markAdjust.ts',
+      // 입력 모드에서 친 Tab 의 기록 (`".`·Ctrl-a, 변경 목록의 반복 입력 묶음)
+      'insertTabSpans.ts',
       // `=` 의 C 들여쓰기 (다른 엔진 파일을 import 하지 않는 순수 로직)
       'cindentScan.ts',
       'cindentRules.ts',

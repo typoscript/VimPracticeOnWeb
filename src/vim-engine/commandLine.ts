@@ -1,3 +1,4 @@
+import { cursorVirtualColumn } from './virtualColumn';
 import { VimEditorState } from './types';
 import { clampCursor, setActiveCursorContext } from './cursor';
 import { setActiveIskeyword } from './wordMotion';
@@ -642,7 +643,10 @@ export function executeCommandLine(
     state = { ...state, lastSearchQuery: searched.pattern, lastSearchDirection: searched.forward ? 'forward' : 'backward', lastSearchOffset: null };
   }
   const resetCurswant = (s: VimEditorState): VimEditorState => {
-    if (!searched || !s.keepCurswantAt) return s;
+    if (!searched) return s;
+    // 실패한 명령(`:/o/,$s/x/y/n` 의 E486)도 주소를 찾으며 다시 정한 curswant 는 남습니다
+    if (s.bell) return { ...s, curswant: cursorVirtualColumn(s), keepCurswantAt: { ...s.cursor, own: true } };
+    if (!s.keepCurswantAt) return s;
     const { keepCurswantAt: _kept, ...rest } = s;
     return rest;
   };

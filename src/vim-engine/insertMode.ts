@@ -10,6 +10,8 @@ import { tryExpandSnippetOnTab, jumpSnippetTabstop } from './snippetEngine';
 import { AbbrevReplayCtx, INITIAL_ABBREV_CTX, DispatchKeyFn } from './engineHelpers';
 import { handleInsertLiteralNext, handleInsertDigraph, handleInsertRegister, handleInsertEscape, handleInsertLastInserted } from './insertSpecialKeys';
 import { displayWidthOf, resolveSofttabstop, trimInsertText, appendCurrentChange, mergeWithPreviousLine, adjustInsertLineIndent, applyInsertAbbrev, tryHandleInsertKeymap, handleInsertCompletionStep } from './insertModeHelpers';
+import { lastInsertReplayKeys, withTabSpan } from './insertTabSpans';
+import { isInsertLastInsertedKey } from './changelist';
 export { applyInsertAbbrev } from './insertModeHelpers';
 
 /** INSERT 모드 편집 키(들여쓰기, 단어/줄/문자 삭제, Enter, Tab, 방향키, 문자 입력) 처리 */
@@ -306,6 +308,7 @@ function handleInsertEditingKey(
           cursor: { line, col: col + indent.length },
           currentChangeKeys: nextChangeKeys,
           currentInsertText: (state.currentInsertText ?? '') + indent,
+          currentInsertTabs: withTabSpan(state, (state.currentInsertText ?? '').length, indent.length),
         };
       }
       // noexpandtab + softtabstop: 직전 공백과 합쳐 tabstop 단위는 \t 로, 나머지는 공백으로 채움
@@ -350,6 +353,7 @@ function handleInsertEditingKey(
       cursor: { line, col: col + indent.length },
       currentChangeKeys: nextChangeKeys,
       currentInsertText: (state.currentInsertText ?? '') + indent,
+      currentInsertTabs: indent === '\t' ? state.currentInsertTabs : withTabSpan(state, (state.currentInsertText ?? '').length, indent.length),
     };
   }
 
@@ -613,6 +617,15 @@ export function handleInsertModeKey(
     return escaped.snippetSession ? { ...escaped, snippetSession: null } : escaped;
   }
 
+  // Ctrl-a / Ctrl-@ (stuff_inserted): 마지막 입력에 BS·Ctrl-w 같은 키가 있었으면 그 키를 다시 칩니다
+  if (isInsertLastInsertedKey(key)) {
+    const replay = lastInsertReplayKeys(state);
+    if (replay) {
+      let s = state;
+      for (const k of replay) s = s.mode === 'INSERT' ? handleInsertModeKey(s, k, dispatchKey, isReplayingDot, macroDepth, abbrevCtx) : s;
+      return key.endsWith('@') && s.mode === 'INSERT' ? handleInsertModeKey(s, 'Escape', dispatchKey, isReplayingDot, macroDepth, abbrevCtx) : s;
+    }
+  }
   const lastInsertedRes = handleInsertLastInserted(state, key, isReplayingDot);
   if (lastInsertedRes) return lastInsertedRes;
 

@@ -1,6 +1,7 @@
 import { VimEditorState } from './types';
 import { clampCursor, getFirstNonBlankCol, getMaxCol } from './cursor';
 import { moveToLastLine } from './motions';
+import { curswantColumnOn } from './virtualColumn';
 import {
   deleteChar,
   deleteCharBefore,
@@ -122,10 +123,14 @@ export function handleNormalEditingAndMotionFallback(
       const rest = [...state.lines.slice(0, line), ...state.lines.slice(endLine + 1)];
       const nextLines = rest.length > 0 ? rest : [''];
       const targetLine = Math.min(line, nextLines.length - 1);
+      // 줄 단위 삭제 뒤 커서는 dd 처럼 'startofline' 이면 첫 비공백, 아니면 기억한 화면 열입니다 (탭 위 커서는 탭 끝 열)
+      const targetCol = getOptions(state).startofline
+        ? getFirstNonBlankCol(nextLines[targetLine] ?? '')
+        : curswantColumnOn(state, nextLines, targetLine);
       const linewiseState: VimEditorState = {
         ...pushUndoSnapshot(state),
         lines: nextLines,
-        cursor: clampCursor(nextLines, { line: targetLine, col }, 'NORMAL'),
+        cursor: clampCursor(nextLines, { line: targetLine, col: targetCol }, 'NORMAL'),
         clipboard: { type: 'line', content: removed.join('\n') },
         pendingKeys: undefined,
       };

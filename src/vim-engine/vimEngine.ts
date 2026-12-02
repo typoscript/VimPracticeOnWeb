@@ -113,7 +113,9 @@ function finishInsertNormalSession(prev: VimEditorState, nextState: VimEditorSta
       insertNormalSession: undefined,
       insertRestartPending: true,
       currentChangeKeys: ['i'],
+      insertKeysStart: 1,
       currentInsertText: undefined,
+      currentInsertTabs: undefined,
       insertStartCol: targetCol,
       // Ctrl-o $ 의 '줄 끝' 기억은 이번 복귀에만 씁니다 (다음 Ctrl-o 0 이 줄 끝으로 가지 않게).
       stickyDollar: undefined,
@@ -433,6 +435,8 @@ export function rawHandleKey(
     nextState = {
       ...nextState,
       currentInsertText: undefined,
+      currentInsertTabs: undefined,
+      insertKeysStart: nextState.currentChangeKeys?.length,
       digraphPending: undefined,
       insertCtrlGPending: undefined,
       insertStartCol: nextState.cursor.col,

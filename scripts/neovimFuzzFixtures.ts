@@ -1156,6 +1156,47 @@ const CASES: Case[] = [
   { id: 'ex-d-mark-up-undo-cursor', text: T3, cursor: { row: 1, col: 3 }, keys: "kmajjd'au" },
   { id: 'ex-dk-undo-cursor', text: T3, cursor: { row: 3, col: 6 }, keys: 'dku' },
   { id: 'ex-pattern-put-undo-cursor', text: T3, cursor: { row: 0, col: 1 }, keys: ':1,2y a<CR>:/e/pu a<CR>u' },
+  // 친 Tab 은 마지막 입력에 Tab 으로 남아 Ctrl-a / Ctrl-@ 가 새 자리에서 다시 'expandtab' 공백으로 넣습니다
+  { id: 'ex-ctrl-a-typed-tab', text: 'foo bar foo\nbaz foo qux\nFoo BAR', cursor: { row: 1, col: 3 }, keys: 'ia<Tab>b<Esc>o<C-@><Esc>A(<Esc>' },
+  { id: 'ex-ctrl-a-typed-tab-col', text: T3, cursor: { row: 1, col: 16 }, keys: ':d a<CR>Aa<Tab>b<Esc>az<C-a><Esc>' },
+  { id: 'ex-ctrl-a-tab-only', text: TH, cursor: { row: 1, col: 20 }, keys: 'A<Tab><Esc>o<C-a><Esc>' },
+  { id: 'ex-ctrl-a-literal-tab', text: TF, cursor: { row: 4, col: 2 }, keys: 'i<C-v><Tab><Esc>i<C-a><Esc>.' },
+  { id: 'ex-ctrl-a-literal-tab-digits', text: T2, cursor: { row: 2, col: 16 }, keys: 'ox<C-v>9z<Esc>0i<C-@><Esc>' },
+  { id: 'ex-count-insert-typed-tab', text: 'abc', cursor: { row: 0, col: 0 }, keys: '3ia<Tab>b<Esc>' },
+  { id: 'ex-insert-reg-dot-typed-tab', text: 'abc', cursor: { row: 0, col: 0 }, keys: 'ia<Tab>b<Esc>".p' },
+  { id: 'ex-typed-tab-changelist', text: 'abc', cursor: { row: 0, col: 0 }, keys: 'o<Tab><Tab><Esc>' },
+  // Ctrl-a 는 마지막 입력의 키(Ctrl-w 포함)를 다시 칩니다
+  { id: 'ex-ctrl-a-replays-ctrl-w', text: 'one two three\nfour five six\nseven eight nine\nten', cursor: { row: 3, col: 1 }, keys: 'Ax<Esc>Afoo<C-w><Esc>Iz<C-a><Esc>' },
+  // 주소 하나로 마지막 줄을 가리킨 :j 는 커서만 옮기고 열을 고치지 않아 줄 끝 다음 칸에 남습니다
+  { id: 'ex-join-last-line-past-end', text: 'one two three\nend;\nten', cursor: { row: 1, col: 3 }, keys: ':$j<CR>' },
+  { id: 'ex-join-last-line-past-end-x', text: 'one two three\nend;\nten', cursor: { row: 1, col: 3 }, keys: ':$j<CR>x' },
+  { id: 'ex-join-last-line-past-end-k', text: 'one two three\nend;\nten', cursor: { row: 1, col: 3 }, keys: ':$j<CR>k' },
+  // 제어 글자(^@)는 화면 두 칸이라 curswant 도 두 칸으로 셉니다
+  { id: 'ex-ctrl-char-curswant', text: 'The Cat sat\nthe cat ran\nCAT nap\ncatalog', cursor: { row: 1, col: 8 }, keys: 'W:1,2s/\\<\\w/\\n/g<CR>0~j', options: 'nows' },
+  // 빈 버퍼(ML_EMPTY)의 :d 는 레지스터를 건드리지 않고, 빈 줄을 남긴 삭제는 버퍼를 비운 것이 아닙니다
+  { id: 'ex-empty-buffer-ex-delete', text: T2, cursor: { row: 3, col: 0 }, keys: ':%d a<CR>:.d<CR>' },
+  { id: 'ex-global-delete-empties-buffer', text: 'ab\ncd ef\nghij\nk', cursor: { row: 0, col: 0 }, keys: '<C-v>2jCab<Esc>:v/e/d<CR>VfaWcend;<Esc>', options: 'ww=h,l' },
+  { id: 'ex-global-delete-keeps-empty-line', text: T2, cursor: { row: 2, col: 10 }, keys: 'V0ge=:g/a/d<CR>:$d A<CR>' },
+  { id: 'ex-delete-leaves-real-empty-line', text: T2, cursor: { row: 0, col: 10 }, keys: ':.,+1d A<CR>:/e/d<CR>S(<Esc>' },
+  // y + 검색 모션은 `.` 대상이 아닙니다
+  { id: 'ex-yank-search-not-redo', text: TF, cursor: { row: 3, col: 0 }, keys: 'y?o?e<CR>.' },
+  // 블록 비주얼: 0 은 $ 를 풀고, curswant 가 MAXCOL 이면 Ctrl-v 가 $ 블록으로 시작합니다
+  { id: 'ex-block-dollar-then-zero', text: 'abcd\nab\nabcdef', cursor: { row: 0, col: 0 }, keys: '<C-v>$j0y' },
+  { id: 'ex-block-starts-maxcol', text: 'abcd\nab\nabcdef', cursor: { row: 2, col: 0 }, keys: '4gUg_<C-v>~' },
+  { id: 'ex-block-starts-maxcol-dollar', text: 'abcd\nab\nabcdef', cursor: { row: 2, col: 0 }, keys: '$<C-v>ky' },
+  // * / # 와 그 n 은 'smartcase' 를 쓰지 않습니다
+  { id: 'ex-star-no-smartcase', text: 'Foo bar\nx foo\nFOO z', cursor: { row: 0, col: 0 }, keys: '*n', options: 'ic scs' },
+  // 줄을 넘어 왼쪽에서 시작한 문자 단위 삭제의 실행 취소 커서는 범위 시작입니다
+  { id: 'ex-cge-undo-cursor', text: 'The Cat sat\nthe cat ran\nCAT nap\ncatalog', cursor: { row: 1, col: 0 }, keys: 'cgeend;<Esc>u', options: 'ai' },
+  { id: 'ex-d2b-undo-cursor', text: 'The Cat sat\nthe cat ran\nCAT nap', cursor: { row: 1, col: 0 }, keys: 'd2bu' },
+  // 줄 단위가 된 [count]D 의 커서는 기억한 화면 열 (탭 위 커서는 탭 끝)
+  { id: 'ex-count-D-linewise-curswant', text: TQ, cursor: { row: 1, col: 12 }, keys: 'I<C-v><Tab><Esc>3D' },
+  // 패턴 주소는 명령이 실패해도 curswant 를 다시 정합니다
+  { id: 'ex-pattern-address-error-curswant', text: 'a1 b22 c333\nx = 10; y = 20;\nfoo(1, 2)\n', cursor: { row: 1, col: 6 }, keys: 'G:/o/,$s/zzz/X/<CR>Vggy' },
+  // `.` 로 다시 고른 줄 단위 비주얼 J 가 실패하면 커서는 `.` 를 누른 자리입니다
+  { id: 'ex-visual-join-redo-fail', text: 'abc def\nghi', cursor: { row: 0, col: 3 }, keys: 'VjJ$.' },
+  // 비주얼에서 실패한 , 는 curswant 를 그대로 둡니다
+  { id: 'ex-visual-failed-comma-curswant', text: 'a1 b22 c333\nx = 10; y = 20;\nfoo(1, 2)\n', cursor: { row: 3, col: 0 }, keys: 'ax<Esc>gUbtovG,<', options: 'ic scs' },
 ];
 
 const LUA = `

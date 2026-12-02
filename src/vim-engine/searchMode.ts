@@ -107,7 +107,7 @@ export function executeGn(
     };
   }
 
-  const opts = getOptions(state);
+  const opts = repeatSearchOptions(state);
   const matches = findMatches(state.lines, state.lastSearchQuery, opts);
   if (matches.length === 0) {
     return {
@@ -445,7 +445,8 @@ export function executeSearchQuery(
       commandBuffer: undefined,
       commandType: undefined,
       searchOperator: undefined,
-      lastChangeKeys: isReplayingDot ? state.lastChangeKeys : opKeys,
+      // y 는 변경이 아니라 `.` 대상이 아닙니다 (do_pending_operator 의 prep_redo 는 OP_YANK 를 건너뜀)
+      lastChangeKeys: isReplayingDot || op === 'y' ? state.lastChangeKeys : opKeys,
     };
   }
 
@@ -477,7 +478,7 @@ export function repeatSearch(state: VimEditorState, reverse: boolean, count = 1)
   if (!state.lastSearchQuery) {
     return { ...state, pendingKeys: undefined };
   }
-  const opts = getOptions(state);
+  const opts = repeatSearchOptions(state);
   const matches = findMatches(state.lines, state.lastSearchQuery, opts);
   if (matches.length === 0) {
     return {
@@ -522,7 +523,7 @@ export function repeatSearch(state: VimEditorState, reverse: boolean, count = 1)
  */
 export function executeSearchRepeatOperator(state: VimEditorState, op: 'd' | 'c' | 'y', reverse: boolean): VimEditorState {
   if (!state.lastSearchQuery) return { ...state, pendingKeys: undefined, bell: true, commandMessage: msg('E35: 이전 정규식이 없습니다') };
-  const opts = getOptions(state);
+  const opts = repeatSearchOptions(state);
   const matches = findMatches(state.lines, state.lastSearchQuery, opts);
   const forward = (state.lastSearchDirection !== 'backward') !== reverse;
   const found = matches.length > 0 ? findSearchTarget(state.lines, matches, state.cursor, state.lastSearchOffset, forward) : null;
@@ -675,11 +676,13 @@ export function executeWordSearch(
 
   const opts = getOptions(state);
   const query = starSearchPattern(word, wholeWord);
-  const matches = findMatches(state.lines, query, opts);
+  // Vim nv_ident: * / # 는 'smartcase' 를 쓰지 않고(no_smartcase), 그 패턴의 n / N 도 마찬가지입니다 (spats[0].no_scs)
+  const matches = findMatches(state.lines, query, { ...opts, smartcase: false });
   if (matches.length === 0) {
     return {
       ...state,
       lastSearchQuery: query,
+      noSmartcaseQuery: query,
       lastSearchOffset: null,
       lastSearchDirection: direction,
       hlsearchSuppressed: undefined,
@@ -696,6 +699,7 @@ export function executeWordSearch(
       ...state,
       cursor: searchFrom,
       lastSearchQuery: query,
+      noSmartcaseQuery: query,
       lastSearchOffset: null,
       lastSearchDirection: direction,
       hlsearchSuppressed: undefined,
@@ -717,6 +721,7 @@ export function executeWordSearch(
     ...stateWithJump,
     cursor: targetMatch ? { line: targetMatch.line, col: targetMatch.col } : state.cursor,
     lastSearchQuery: query,
+    noSmartcaseQuery: query,
     lastSearchOffset: null,
     lastSearchDirection: direction,
     hlsearchSuppressed: undefined,
@@ -726,6 +731,12 @@ export function executeWordSearch(
         : msg('단어 \'{word}\' 역방향 검색 ({v}/{matchesCount})', { word, v: matchIdx + 1, matchesCount: matches.length }),
     pendingKeys: undefined,
   };
+}
+
+/** n / N / gn 이 쓰는 옵션: * / # 로 정한 패턴이면 'smartcase' 를 끕니다 */
+function repeatSearchOptions(state: VimEditorState): ReturnType<typeof getOptions> {
+  const opts = getOptions(state);
+  return state.noSmartcaseQuery !== undefined && state.noSmartcaseQuery === state.lastSearchQuery ? { ...opts, smartcase: false } : opts;
 }
 
 /** `pat/e;/pat2` 를 첫 검색과 나머지로 나눕니다 (오프셋 뒤의 `;` 다음이 `/` 나 `?` 일 때만) */

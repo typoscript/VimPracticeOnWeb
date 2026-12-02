@@ -5,6 +5,7 @@ import { getOptions } from './setEngine';
 import { registerEntryText } from './registerText';
 import { putBlockRegister } from './blockPut';
 import { tabstopOf } from './virtualColumn';
+import { expandTypedTabsWithSpans } from './insertTabSpans';
 
 export {
   macroKeysToRegisterText,
@@ -441,6 +442,25 @@ export function putFromRegister(
   options?: PutOptions
 ): VimEditorState {
   const rawClip = getRegisterContent(state, reg ?? state.activeRegister);
+  // `".p` 는 마지막 입력을 친 것처럼 다시 넣으므로(stuff_inserted) 친 Tab 은 그 자리의 'expandtab' 공백이 됩니다
+  if ((reg ?? state.activeRegister) === '.' && rawClip?.type === 'text' && typeof rawClip.content === 'string' && !rawClip.content.includes('\n') && state.lastInsertedTabs?.length) {
+    const lineText = state.lines[state.cursor.line] ?? '';
+    const at = isBefore || lineText.length === 0 ? state.cursor.col : state.cursor.col + 1;
+    let text = '';
+    let piece = '';
+    for (let i = 0; i < Math.max(1, count); i++) {
+      piece = expandTypedTabsWithSpans(state, rawClip.content, lineText.slice(0, at) + text, state.lastInsertedTabs).text;
+      text += piece;
+    }
+    const put = putFromRegister({ ...state, lastInsertedText: text, lastInsertedTabs: undefined }, '.', isBefore, 1, options);
+    // 변경 목록: 밀어 넣은 글자는 마지막 Tab 뒤가 새 묶음이고, Tab 으로 끝나면 그 마지막 공백 자리입니다
+    const raw = rawClip.content;
+    const end = at + text.length;
+    const tail = raw.length - 1 - raw.lastIndexOf('\t');
+    const col = raw.endsWith('\t') ? end - 1 : raw.includes('\t') ? end - tail : end - piece.length;
+    const hint = put.changeListHint?.kind === 'at' ? { ...put.changeListHint, col } : { kind: 'at' as const, line: state.cursor.line, col };
+    return { ...put, lastInsertedText: state.lastInsertedText, lastInsertedTabs: state.lastInsertedTabs, changeListHint: put.lines === state.lines ? put.changeListHint : hint };
+  }
   if (!rawClip || rawClip.content === undefined || rawClip.content === null) {
     return {
       ...state,

@@ -125,6 +125,29 @@ function leftwardDeleteStart(prev: VimEditorState, next: VimEditorState, key: st
   return starts[starts.length - 1];
 }
 
+/**
+ * 줄을 넘어 커서 왼쪽(위)에서 시작한 문자 단위 삭제(`dge`, `cge`, `d2b`)는 지운 범위 시작을 기억합니다.
+ * 무명 레지스터에 들어간 글자를 그 자리에서 빼면 바뀐 텍스트가 되고, 범위가 원래 커서를 덮을 때만입니다
+ * (배타적 모션이 다음 줄 0열에서 끝나 앞 줄 끝까지로 줄어든 `d2b` 는 줄바꿈 하나를 더 덮음). 돌려주는 열은 시작 열입니다.
+ */
+function multilineLeftwardDeleteCol(prev: VimEditorState, next: VimEditorState): number | null {
+  if (next.lines.length > prev.lines.length || next.cursor.line >= prev.cursor.line || next.registers === prev.registers) return null;
+  const reg = next.registers?.['"'];
+  if (!reg || reg.type === 'line' || typeof reg.content !== 'string' || reg.content.length === 0) return null;
+  const deleted = reg.content;
+  const offsetOf = (line: number, col: number) => prev.lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0) + col;
+  const cur = offsetOf(prev.cursor.line, prev.cursor.col);
+  const before = prev.lines.join('\n');
+  const after = next.lines.join('\n');
+  for (const col of [next.cursor.col, next.cursor.col + 1]) {
+    const start = offsetOf(next.cursor.line, col);
+    if (start < cur && cur <= start + deleted.length + 1 && before.slice(start, start + deleted.length) === deleted && after === before.slice(0, start) + before.slice(start + deleted.length)) {
+      return col;
+    }
+  }
+  return null;
+}
+
 export function recordInsertStartCursor(prev: VimEditorState, next: VimEditorState, key = ''): VimEditorState {
   // 커서 왼쪽을 지우는 변경(X, db, d0, dF…)은 Vim 처럼 지운 범위의 시작(바뀐 뒤 커서)을 기억합니다.
   if (
@@ -145,6 +168,17 @@ export function recordInsertStartCursor(prev: VimEditorState, next: VimEditorSta
       const top = next.undoStack[next.undoStack.length - 1];
       return { ...next, undoStack: [...next.undoStack.slice(0, -1), { ...top, cursor: { line: next.cursor.line, col: start } }] };
     }
+  }
+  if (
+    prev.mode === 'NORMAL' &&
+    (next.mode === 'NORMAL' || next.mode === 'INSERT') &&
+    next.undoStack &&
+    next.undoStack.length > 0 &&
+    next.undoStack !== prev.undoStack
+  ) {
+    const col = multilineLeftwardDeleteCol(prev, next);
+    const top = next.undoStack[next.undoStack.length - 1];
+    if (col !== null) return { ...next, undoStack: [...next.undoStack.slice(0, -1), { ...top, cursor: { line: next.cursor.line, col } }] };
   }
   if (prev.mode !== 'NORMAL' || next.mode !== 'INSERT') return next;
   const stack = next.undoStack;
@@ -263,6 +297,12 @@ export function normalizeRepeatKeys(prev: VimEditorState, next: VimEditorState):
  * 엔진은 버퍼를 비운 삭제의 결과 줄 배열을 `emptiedLines` 로 기억합니다 (줄이 바뀌면 배열이 달라져 저절로 풀림).
  */
 const EMPTY_BUFFER_DELETE = /^("[^"]?)?([1-9][0-9]*)?[dc]/;
+const EMPTY_BUFFER_EX_DELETE = /^[\s:]*[^a-zA-Z]*(d(e(l(e(te?)?)?)?)?|c(h(a(n(ge?)?)?)?)?)(\s|$|[^a-zA-Z])/;
+function registerLineCount(content: unknown): number {
+  if (Array.isArray(content)) return content.length;
+  // 줄 단위 레지스터 내용은 줄을 '\n' 으로 이은 문자열입니다 (끝 줄바꿈 없음)
+  return typeof content === 'string' ? content.split('\n').length : 0;
+}
 export function applyEmptyBufferDelete(prev: VimEditorState, next: VimEditorState, key: string): VimEditorState {
   const isEmpty = (lines: string[]) => lines.length === 1 && lines[0] === '';
   if (prev.emptiedLines && prev.lines === prev.emptiedLines && next.registers !== prev.registers && isEmpty(next.lines)) {
@@ -270,8 +310,10 @@ export function applyEmptyBufferDelete(prev: VimEditorState, next: VimEditorStat
     const deletes =
       key === '.' ||
       (prev.mode === 'NORMAL' && (EMPTY_BUFFER_DELETE.test(pending) || (/^("[^"]?)?([1-9][0-9]*)?$/.test(pending) && 'SC'.includes(key)))) ||
-      (prev.mode.startsWith('VISUAL') && !pending && 'dxXDcsSC'.includes(key));
-    if (deletes) return { ...next, registers: prev.registers, clipboard: prev.clipboard };
+      (prev.mode.startsWith('VISUAL') && !pending && 'dxXDcsSC'.includes(key)) ||
+      // :[range]d / :c 도 op_delete 라 아무 일도 하지 않습니다
+      (prev.mode === 'COMMAND' && key === 'Enter' && EMPTY_BUFFER_EX_DELETE.test(prev.commandBuffer ?? ''));
+    if (deletes) return { ...next, registers: prev.registers, clipboard: prev.clipboard, unnamedRegisterLink: prev.unnamedRegisterLink };
   }
   if (
     isEmpty(next.lines) &&
@@ -279,7 +321,10 @@ export function applyEmptyBufferDelete(prev: VimEditorState, next: VimEditorStat
     !isEmpty(prev.lines) &&
     next.mode !== 'INSERT' &&
     next.registers !== prev.registers &&
-    next.registers?.['"']?.type === 'line'
+    next.registers?.['"']?.type === 'line' &&
+    // 원래 있던 빈 줄 하나만 남기고 지웠으면(`:/e/d`, `das` 뒤 빈 마지막 줄) 버퍼는 비지 않았습니다
+    // (:g/pat/d 는 줄을 하나씩 지워 레지스터에 마지막 줄만 남으므로, 빈 줄이 없던 버퍼가 빈 줄 하나가 됐어도 비운 것입니다)
+    (registerLineCount(next.registers['"'].content) >= prev.lines.length || !prev.lines.includes(''))
   ) {
     return { ...next, emptiedLines: next.lines };
   }

@@ -1,3 +1,4 @@
+import { CURSWANT_EOL } from './curswant';
 import { VimEditorState } from './types';
 import { OPERATOR_MOTION_KEYS } from './operatorMotion';
 import { closeLspHover } from './lspEngine';
@@ -209,6 +210,8 @@ export function handleNormalModeKey(
       ...state,
       mode: 'VISUAL_BLOCK',
       visualAnchor: { ...state.cursor },
+      // `$`·실패한 `4D` 뒤처럼 curswant 가 MAXCOL 이면 블록도 줄 끝까지입니다 (getvvcol 이 w_curswant 를 씀)
+      visualBlockEndOfLine: state.curswant === CURSWANT_EOL ? true : undefined,
       pendingKeys: undefined,
     };
   }

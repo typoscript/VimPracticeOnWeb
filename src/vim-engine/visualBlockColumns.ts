@@ -1,5 +1,5 @@
 import type { CursorPosition, VimEditorState } from './types';
-import { tabstopOf } from './virtualColumn';
+import { displayCharWidth, tabstopOf } from './virtualColumn';
 
 /**
  * 블록 비주얼 연산의 화면 열(virtual column) 계산 — Neovim ops.c 의 get_op_vcol()·block_prep() 이식.
@@ -40,7 +40,7 @@ export interface BlockDef {
 }
 
 export function charWidthAt(ch: string, vcol: number, ts: number): number {
-  return ch === '\t' ? ts - (vcol % ts) : 1;
+  return displayCharWidth(ch, vcol, ts);
 }
 
 /** 줄 전체의 화면 폭 */

@@ -9,6 +9,7 @@ import { clampCursor } from './cursor';
 import { getOptions } from './setOptionsCore';
 import { msg } from './messages';
 import { commonLineBounds } from './lineDiff';
+import { expandTypedTabsWithSpans, typedInsertText } from './insertTabSpans';
 import { adjustTrackedCols, adjustTrackedLines, collectTrackedMarks, restoreUndoMarks, writeTrackedMarks, type TrackedMark } from './markAdjust';
 
 /** Vim JUMPLISTSIZE: 변경 목록 최대 길이 */
@@ -363,7 +364,7 @@ function recordChanges(prev: VimEditorState, next: VimEditorState, key?: string)
     // 입력 모드 Ctrl-t / Ctrl-d (change_indent): 들여쓰기를 바꾼 줄의 0열
     applyHunk(w, ctx, hunks[0], hunks[0].newStart, false);
     noteChange(w, hunks[0].newStart, 0);
-  } else if (typedRun && (typedRun === prev.insertTypedRun || (prev.mode === 'INSERT' && (prev.insertRegisterPending || prev.literalNextPending))) && hunks.length === 1 && hunks[0].oldCount === 1 && hunks[0].newCount === 1) {
+  } else if (typedRun && (typedRun === prev.insertTypedRun || (prev.mode === 'INSERT' && (prev.insertRegisterPending || prev.literalNextPending || key === 'Tab' || isInsertLastInsertedKey(key)))) && hunks.length === 1 && hunks[0].oldCount === 1 && hunks[0].newCount === 1) {
     // 이어 친 글자: Vim 은 묶음 전체를 첫 글자 자리에 한 번에 넣습니다
     noteChange(w, typedRun.line, typedRun.col);
   } else if (!hint && hunks.length === 1 && hunks[0].newCount === 0 && isLinewiseChange(prev, next)) {
@@ -481,9 +482,24 @@ function repeatedInsertCol(prev: VimEditorState, next: VimEditorState, key: stri
     return last ?? next.cursor.col;
   }
   if (prev.mode !== 'INSERT') return null;
-  const added = (next.lines[prev.cursor.line] ?? '').length - (prev.lines[prev.cursor.line] ?? '').length;
+  const line = prev.cursor.line;
+  const added = (next.lines[line] ?? '').length - (prev.lines[line] ?? '').length;
+  // Esc 는 친 키를 다시 밀어 넣으므로(start_redo_ins) 마지막 되풀이 안에서도 Tab·0·^ 뒤가 새 묶음입니다
+  const typed = typedInsertText(prev.currentInsertText ?? '', prev.currentInsertTabs);
+  if (typed.tabs.length > 0) {
+    // 친 Tab 은 되풀이마다 그 자리의 'expandtab' 폭이 됩니다
+    let start = prev.cursor.col;
+    let end = start;
+    for (let pass = 1; pass < count; pass++) {
+      start = end;
+      end += expandTypedTabsWithSpans(next, typed.text, (next.lines[line] ?? '').slice(0, start), typed.tabs).text.length;
+    }
+    return end === prev.cursor.col + added ? stuffedRun(next, line, start, end, typed.text)?.col ?? start : null;
+  }
   const unit = added / (count - 1);
-  return added > 0 && Number.isInteger(unit) ? prev.cursor.col + added - unit : null;
+  if (!(added > 0 && Number.isInteger(unit))) return null;
+  const end = prev.cursor.col + added;
+  return typed.text.length === unit ? stuffedRun(next, line, end - unit, end, typed.text)?.col ?? end - unit : end - unit;
 }
 
 /** 바뀐 덩어리. 버퍼를 모두 지워 빈 줄 하나가 남으면 Vim 처럼 모든 줄 삭제로 봅니다 (ML_EMPTY). */
@@ -598,16 +614,17 @@ function trackTypedRun(prev: VimEditorState, next: VimEditorState, key?: string)
     // 줄 단위 레지스터는 줄 바꿈으로 끝납니다
     const last = typeof reg?.content === 'string' && reg.type !== 'line' ? reg.content.split('\n').pop() ?? '' : '';
     // 여러 줄이면 마지막 줄 글자는 (자동 들여쓰기 뒤) 커서 앞에 그대로 들어간 부분입니다
-    let start = line > prev.cursor.line ? Math.max(0, next.cursor.col - last.length) : prev.cursor.col;
-    // Tab 같은 제어 글자(ISSPECIAL)는 따로 넣으므로 그 뒤의 글자가 새 묶음이고, 제어 글자로 끝나면 다음에 친 글자가 새 묶음입니다
-    const ctrl = Math.max(-1, ...[...last].map((ch, i) => (/[\x00-\x09\x0b-\x1f\x7f]/.test(ch) ? i : -1)));
-    if (ctrl >= 0 && ctrl === last.length - 1) return { line, col: start, closed: true };
-    if (ctrl >= 0) start = Math.max(start, next.cursor.col - (last.length - ctrl - 1));
-    // 넣은 글자 가운데 마지막 0 / ^ 뒤에서 새 묶음이 시작됩니다
-    const text = (next.lines[line] ?? '').slice(start, next.cursor.col);
-    const brk = Math.max(text.slice(0, -1).lastIndexOf('0'), text.slice(0, -1).lastIndexOf('^'));
-    return { line, col: start + brk + 1 };
+    return stuffedRun(next, line, line > prev.cursor.line ? Math.max(0, next.cursor.col - last.length) : prev.cursor.col, next.cursor.col, last);
   }
+  // Ctrl-a / Ctrl-@ (stuff_inserted): 마지막 입력을 친 키처럼 밀어 넣습니다 (한 줄짜리만; Ctrl-@ 는 끝에 Esc)
+  const lastInserted = prev.lastInsertedText ?? '';
+  if (prev.mode === 'INSERT' && isInsertLastInsertedKey(key) && lastInserted && !lastInserted.includes('\n') && next.lines !== prev.lines && next.lines.length === prev.lines.length) {
+    const line = prev.cursor.line;
+    const end = prev.cursor.col + (next.lines[line] ?? '').length - (prev.lines[line] ?? '').length;
+    if (end > prev.cursor.col) return stuffedRun(next, line, prev.cursor.col, end, lastInserted);
+  }
+  const tab = typedTabRun(prev, next, key);
+  if (tab) return tab;
   const literal = literalRun(prev, next);
   if (literal) return literal;
   const typing = prev.mode === 'INSERT' && next.mode === 'INSERT' && key !== undefined && key.length === 1 && !prev.insertRegisterPending;
@@ -617,6 +634,36 @@ function trackTypedRun(prev: VimEditorState, next: VimEditorState, key?: string)
   const afterBreak = /[0^]/.test((prev.lines[prev.cursor.line] ?? '')[prev.cursor.col - 1] ?? '');
   if (run && !run.closed && run.line === next.cursor.line && !(afterBreak && prev.cursor.col - 1 >= run.col)) return run;
   return { line: prev.cursor.line, col: prev.cursor.col };
+}
+
+/**
+ * 밀어 넣은(stuff) 글자 `last` 가 [start, end) 에 들어갔을 때의 묶음. Tab 같은 제어 글자(ISSPECIAL)는 따로 넣으므로 그 뒤의 글자가
+ * 새 묶음이고, 제어 글자로 끝나면 그 글자 자리(expandtab 이면 마지막 공백)가 기록되고 다음에 친 글자가 새 묶음입니다.
+ */
+function stuffedRun(next: VimEditorState, line: number, start: number, end: number, last: string): VimEditorState['insertTypedRun'] {
+  const ctrl = Math.max(-1, ...[...last].map((ch, i) => (/[\x00-\x09\x0b-\x1f\x7f]/.test(ch) ? i : -1)));
+  if (ctrl >= 0 && ctrl === last.length - 1) return { line, col: Math.max(start, end - 1), closed: true };
+  if (ctrl >= 0) start = Math.max(start, end - (last.length - ctrl - 1));
+  // 넣은 글자 가운데 마지막 0 / ^ 뒤에서 새 묶음이 시작됩니다
+  const text = (next.lines[line] ?? '').slice(start, end);
+  const brk = Math.max(text.slice(0, -1).lastIndexOf('0'), text.slice(0, -1).lastIndexOf('^'));
+  return { line, col: start + brk + 1 };
+}
+
+export function isInsertLastInsertedKey(key: string | undefined): boolean {
+  return key === 'Ctrl-a' || key === 'Ctrl+a' || key === '<C-a>' || key === 'Ctrl-@' || key === 'Ctrl+@' || key === '<C-@>';
+}
+
+/** 친 Tab (ins_tab): 'expandtab' 이면 공백을 하나씩 넣으므로(ins_char) 마지막 공백 자리가 기록되고 다음 글자는 새 묶음입니다. */
+function typedTabRun(prev: VimEditorState, next: VimEditorState, key?: string): VimEditorState['insertTypedRun'] | null {
+  if (key !== 'Tab' || prev.mode !== 'INSERT' || next.mode !== 'INSERT' || next.lines === prev.lines) return null;
+  const { line, col } = prev.cursor;
+  if (next.cursor.line !== line || next.cursor.col <= col + 1) return null;
+  const before = prev.lines[line] ?? '';
+  const after = next.lines[line] ?? '';
+  const added = after.slice(col, next.cursor.col);
+  if (!/^ +$/.test(added) || after !== before.slice(0, col) + added + before.slice(col)) return null;
+  return { line, col: next.cursor.col - 1, closed: true };
 }
 
 /**

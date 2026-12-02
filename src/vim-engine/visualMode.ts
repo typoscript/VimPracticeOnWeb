@@ -1,3 +1,4 @@
+import { clampCursor } from './cursor';
 import { VimEditorState, CursorPosition } from './types';
 import { curswantColumnOn } from './virtualColumn';
 import { executeCommandLine } from './commandLine';
@@ -229,11 +230,12 @@ export function handleVisualModeKey(
         pendingKeys: state.pendingKeys + '0',
       };
     }
-    // 단독 0: 줄 맨 앞으로 이동
+    // 단독 0: 줄 맨 앞으로 이동 (curswant 가 0 이 되어 블록 `$` 도 풀림)
     if (!state.pendingKeys) {
       return {
         ...state,
         cursor: moveToLineStart(state.lines, state.cursor),
+        visualBlockEndOfLine: undefined,
       };
     }
   }
@@ -393,7 +395,8 @@ export function handleVisualModeKey(
         };
       }
     }
-    return { ...state, pendingKeys: undefined };
+    // 실패한 ; / , 는 삐 소리를 내고 curswant 를 그대로 둡니다 (vG,< 가 기억한 열로)
+    return ringBell({ ...state, pendingKeys: undefined });
   }
 
   if (key === ',' && !awaitingFindChar) {
@@ -414,7 +417,8 @@ export function handleVisualModeKey(
         };
       }
     }
-    return { ...state, pendingKeys: undefined };
+    // 실패한 ; / , 는 삐 소리를 내고 curswant 를 그대로 둡니다 (vG,< 가 기억한 열로)
+    return ringBell({ ...state, pendingKeys: undefined });
   }
 
   // 텍스트 객체 선택 (i 또는 a 대기 상태: iw, aw, i", a", i(, a(, i{, a{ 등)
@@ -539,7 +543,12 @@ export function handleVisualModeKey(
     return {
       ...joined,
       // 합칠 줄이 없어 실패하면(마지막 줄) 커서는 연산 범위 시작에 남습니다 (Vim do_pending_operator).
-      cursor: changed ? joined.cursor : failedVisualJoinCursor(state),
+      // `.` 로 줄 단위 비주얼 J 를 다시 고를 때(redo_VIsual)는 `.` 를 누른 자리(열 포함)에 남습니다.
+      cursor: changed
+        ? joined.cursor
+        : state.dotSavedVisual && state.mode === 'VISUAL_LINE'
+          ? clampCursor(state.lines, state.visualAnchor, 'NORMAL')
+          : failedVisualJoinCursor(state),
       lastVisualSelection: visualSnapshot,
       // Vim do_pending_operator 는 연산 전에 prep_redo 하므로 합칠 줄이 없어 실패해도 `.` 대상입니다.
       lastChangeKeys: jKeys,

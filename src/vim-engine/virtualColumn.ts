@@ -7,23 +7,35 @@ import { getOptions } from './setOptionsCore';
  * 탭이 없는 줄에서는 바이트 열과 같습니다.
  */
 
-/** col 글자가 차지하는 마지막 화면 열 (NORMAL 모드에서 탭 위 커서는 탭 끝에 보임, Vim getvcol 의 cursor). */
+/** 화면 열 계산이 필요한 글자 (탭, ^X 로 두 칸에 보이는 제어 글자) */
+const WIDE_CHARS = /[\x00-\x1f\x7f]/;
+
+/** 글자 하나가 차지하는 화면 칸 (Vim ptr2cells/win_lbr_chartabsize: 탭은 다음 tabstop 까지, 제어 글자는 ^X 두 칸) */
+export function displayCharWidth(ch: string, vcol: number, ts: number): number {
+  if (ch === '\t') return ts - (vcol % ts);
+  const code = ch.charCodeAt(0);
+  return code < 0x20 || code === 0x7f ? 2 : 1;
+}
+
+/**
+ * col 글자 위 NORMAL 커서의 화면 열 (Vim getvcol 의 cursor): 탭 위 커서는 탭 끝에 보이고, 제어 글자(^X)는 첫 칸입니다.
+ */
 export function virtualColumnOf(line: string, col: number, tabstop: number): number {
-  if (!line.includes('\t')) return col;
+  if (!WIDE_CHARS.test(line)) return col;
   const ts = Math.max(1, tabstop);
   let vcol = 0;
-  for (let i = 0; i < col && i < line.length; i++) vcol += line[i] === '\t' ? ts - (vcol % ts) : 1;
+  for (let i = 0; i < col && i < line.length; i++) vcol += displayCharWidth(line[i], vcol, ts);
   if (col < line.length && line[col] === '\t') return vcol + ts - (vcol % ts) - 1;
   return vcol + Math.max(0, col - line.length);
 }
 
 /** 화면 열 vcol 을 덮는 글자의 바이트 열 (Vim coladvance). 줄보다 오른쪽이면 line.length 를 돌려줍니다. */
 export function columnForVirtual(line: string, vcol: number, tabstop: number): number {
-  if (!line.includes('\t')) return Math.min(vcol, line.length);
+  if (!WIDE_CHARS.test(line)) return Math.min(vcol, line.length);
   const ts = Math.max(1, tabstop);
   let start = 0;
   for (let i = 0; i < line.length; i++) {
-    const width = line[i] === '\t' ? ts - (start % ts) : 1;
+    const width = displayCharWidth(line[i], start, ts);
     if (vcol < start + width) return i;
     start += width;
   }

@@ -105,14 +105,14 @@ export function executeJoinRange(
   // 주소 하나로 마지막 줄을 가리키면(`:j` 를 마지막 줄에서) bell 입니다.
   if (count === undefined && (!range || range.startLine === range.endLine)) {
     const line = Math.max(0, Math.min(range ? range.startLine : state.cursor.line, maxIdx));
-    const moved = keepCurswant({
+    // 열을 고치지 않으므로 그 줄 길이와 같은 열이면 줄 끝 다음 칸(NUL)에 남습니다 (다음 키 전에 돌아옴, cursorPastEnd)
+    const moved = keepCurswant(placeCursorMaybePastEnd({
       ...state,
-      cursor: clampCursor(state.lines, { line, col: state.cursor.col }, 'NORMAL'),
       mode: 'NORMAL',
       visualAnchor: undefined,
       commandBuffer: undefined,
       commandType: undefined,
-    });
+    }, { line, col: state.cursor.col }));
     if (addrCount >= 2) return moved;
     if (line >= maxIdx) return { ...moved, bell: true };
   }

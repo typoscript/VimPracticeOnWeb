@@ -12,7 +12,7 @@ import { getSpellSuggestions } from './spellEngine';
 import { getOptions } from './setEngine';
 import { startCmpCompletion, acceptCmpCompletion } from './cmpEngine';
 import { AbbrevReplayCtx, DispatchKeyFn, insertTextAtCursor } from './engineHelpers';
-import { resolveLastInsertedText } from './insertSpecialKeys';
+import { lastInsertFields } from './insertTabSpans';
 import { AVAILABLE_COMMANDS, BUILTIN_VIM_FUNCTIONS } from './wildmenuCatalog';
 
 export function displayWidthOf(text: string, ts: number): number {
@@ -239,8 +239,9 @@ export function executeInsertMapped(
         digraphPending: undefined,
         lastChangeKeys: nextLastChange,
         currentChangeKeys: undefined,
-        lastInsertedText: resolveLastInsertedText(state, cleanedInsert),
+        ...lastInsertFields(state, cleanedInsert),
         currentInsertText: undefined,
+        currentInsertTabs: undefined,
         lastInsertPos: lastPos,
         marks: { ...(state.marks ?? {}), '^': { row: line, col: nextCol } },
       },

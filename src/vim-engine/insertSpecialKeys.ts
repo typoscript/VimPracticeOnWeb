@@ -4,14 +4,8 @@ import { getRegisterContent, macroKeyToRegisterText } from './registers';
 import { lookupDigraph } from './digraphs';
 import { insertTextAtCursor } from './engineHelpers';
 import { getOptions } from './setOptionsCore';
-import { tabstopOf } from './virtualColumn';
-import { lineDisplayWidth } from './visualBlockColumns';
 import { rebuildIndent } from './operators';
-
-export function resolveLastInsertedText(state: VimEditorState, candidate?: string): string | undefined {
-  const txt = candidate !== undefined ? candidate : state.currentInsertText;
-  return txt && txt.length > 0 ? txt : state.lastInsertedText;
-}
+import { appendTabSpans, expandTypedTabsWithSpans, lastInsertFields, typedInsertText } from './insertTabSpans';
 
 function insertLiteralChar(
   targetState: VimEditorState,
@@ -259,30 +253,6 @@ function insertRegisterWithAutoindent(state: VimEditorState, text: string): VimE
 }
 
 /**
- * i_CTRL-R 는 글자를 입력한 것처럼 넣으므로 'expandtab' 이면 탭이 다음 'softtabstop'/'tabstop' 까지의 공백이 됩니다 (Vim ins_tab).
- */
-function expandTypedTabs(state: VimEditorState, text: string, before: string): string {
-  const opts = getOptions(state);
-  if (opts.expandtab === false || !text.includes('\t')) return text;
-  const ts = tabstopOf(state);
-  const sts = opts.softtabstop ?? 0;
-  const stop = Math.max(1, sts > 0 ? sts : sts < 0 ? opts.shiftwidth || ts : ts);
-  let vcol = lineDisplayWidth(before, ts);
-  let out = '';
-  for (const ch of text) {
-    if (ch === '\t') {
-      const n = stop - (vcol % stop);
-      out += ' '.repeat(n);
-      vcol += n;
-    } else {
-      out += ch;
-      vcol = ch === '\n' ? 0 : vcol + 1;
-    }
-  }
-  return out;
-}
-
-/**
  * Ctrl+r / Ctrl+r Ctrl+o / Ctrl+r Ctrl+r / Ctrl+r Ctrl+p 레지스터 삽입 및 대기 상태
  */
 export function handleInsertRegister(
@@ -357,8 +327,10 @@ export function handleInsertRegister(
         if (regMode === 'indent') {
           textToInsert = formatIndentAdjustedRegisterText(rawText, currentLine, state.cursor.col);
         }
-        if (regMode !== 'indent') textToInsert = expandTypedTabs(state, textToInsert, currentLine.slice(0, state.cursor.col));
       }
+      // i_CTRL-R 는 글자를 친 것처럼 넣으므로 'expandtab' 이면 Tab 이 공백이 되고 `".` 에는 Tab 으로 남습니다 (Vim ins_tab)
+      const expanded = regMode !== 'indent' && rawText.length > 0 ? expandTypedTabsWithSpans(state, textToInsert, currentLine.slice(0, state.cursor.col)) : null;
+      if (expanded) textToInsert = expanded.text;
 
       let nextState: VimEditorState = {
         ...state,
@@ -368,7 +340,9 @@ export function handleInsertRegister(
 
       if (textToInsert.length > 0) {
         const autoindentLines = regMode === 'normal' && getOptions(state).autoindent && textToInsert.includes('\n') && !state.blockInsertSession;
+        const base = (nextState.currentInsertText ?? '').length;
         nextState = autoindentLines ? insertRegisterWithAutoindent(nextState, textToInsert) : insertTextAtCursor(nextState, textToInsert);
+        if (expanded && !autoindentLines) nextState = { ...nextState, currentInsertTabs: appendTabSpans(nextState, base, expanded.spans) };
         if (!isReplayingDot && state.currentChangeKeys) {
           const modeKey =
             regMode === 'literal' ? ['Ctrl-o'] : regMode === 'indent' ? ['Ctrl-p'] : [];
@@ -429,8 +403,16 @@ function exitInsertToNormal(state: VimEditorState, isReplayingDot: boolean): Vim
         cursor: { line: curRow + extraCount, col: targetState.cursor.col },
       };
     } else if (rawInserted.length > 0) {
-      const extraText = rawInserted.repeat(extraCount);
-      targetState = insertTextAtCursor(targetState, extraText);
+      const typed = typedInsertText(rawInserted, state.currentInsertTabs);
+      if (typed.tabs.length === 0) {
+        targetState = insertTextAtCursor(targetState, rawInserted.repeat(extraCount));
+      } else {
+        // Vim 은 친 키를 다시 넣으므로 Tab 은 반복할 때마다 그 자리의 'expandtab' 폭이 됩니다
+        for (let i = 0; i < extraCount; i++) {
+          const before = (targetState.lines[targetState.cursor.line] ?? '').slice(0, targetState.cursor.col);
+          targetState = insertTextAtCursor(targetState, expandTypedTabsWithSpans(targetState, typed.text, before, typed.tabs).text);
+        }
+      }
     }
   }
 
@@ -455,8 +437,9 @@ function exitInsertToNormal(state: VimEditorState, isReplayingDot: boolean): Vim
     autoIndentPending: undefined,
     lastChangeKeys: nextLastChange,
     currentChangeKeys: undefined,
-    lastInsertedText: resolveLastInsertedText(state),
+    ...lastInsertFields(state),
     currentInsertText: undefined,
+    currentInsertTabs: undefined,
     lastInsertPos: lastPos,
     marks: { ...(targetState.marks ?? {}), '^': { row: line, col } },
   };
@@ -544,8 +527,9 @@ export function handleInsertEscape(state: VimEditorState, isReplayingDot: boolea
       digraphPending: undefined,
       lastChangeKeys: nextLastChange,
       currentChangeKeys: undefined,
-      lastInsertedText: resolveLastInsertedText(state, insertedText),
+      ...lastInsertFields(state, insertedText, false),
       currentInsertText: undefined,
+      currentInsertTabs: undefined,
       lastInsertPos: lastPos,
       // Vim block_insert(): 나머지 줄에 넣은 뒤 changed_lines(start + 1, 0) 로 변경 목록에 남깁니다
       // (블록 c 는 여러 줄일 때만, op_change)
@@ -584,9 +568,22 @@ export function handleInsertLastInserted(
   const isExitInsert = key.endsWith('@');
   let nextState = state;
   if (text.length > 0) {
-    nextState = insertTextAtCursor(state, text);
+    // Vim stuff_inserted: 마지막 입력을 친 키처럼 다시 넣으므로 Tab 은 새 자리에서 다시 'expandtab' 공백이 됩니다
+    const line = state.lines[state.cursor.line] ?? '';
+    const expanded = expandTypedTabsWithSpans(state, text, line.slice(0, state.cursor.col), state.lastInsertedTabs ?? []);
+    const base = (state.currentInsertText ?? '').length;
+    nextState = insertTextAtCursor(state, expanded.text);
+    if (expanded.spans.length > 0) nextState = { ...nextState, currentInsertTabs: appendTabSpans(nextState, base, expanded.spans) };
     if (!isReplayingDot && state.currentChangeKeys) {
-      const insertedKeys = [...text].map((ch) => (ch === '\n' ? 'Enter' : ch === '\t' ? 'Tab' : ch));
+      // 친 Tab 은 Tab 키로, Ctrl-v 로 넣었던 Tab 은 `.` 에서도 Ctrl-v Tab 으로 다시 넣습니다
+      const typedTabs = state.lastInsertedTabs ?? [];
+      const insertedKeys: string[] = [];
+      for (let i = 0; i < text.length; i += (text.codePointAt(i) ?? 0) > 0xffff ? 2 : 1) {
+        const ch = String.fromCodePoint(text.codePointAt(i) ?? 0);
+        if (ch === '\n') insertedKeys.push('Enter');
+        else if (ch === '\t') insertedKeys.push(...(typedTabs.includes(i) ? ['Tab'] : ['Ctrl-v', 'Tab']));
+        else insertedKeys.push(ch);
+      }
       nextState = {
         ...nextState,
         currentChangeKeys: [...state.currentChangeKeys, ...insertedKeys],
