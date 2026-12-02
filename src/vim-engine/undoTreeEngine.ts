@@ -6,6 +6,7 @@ import { msg } from './messages';
  * 두 줄 배열이 동일한지 비교합니다.
  */
 export function areLinesEqual(a: string[], b: string[]): boolean {
+  if (a === b) return true;
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) return false;
@@ -25,7 +26,7 @@ export function ensureUndoTreeInitialized(state: VimEditorState): VimEditorState
     seq: 0,
     parentSeq: null,
     timestamp: Date.now(),
-    lines: [...state.lines],
+    lines: state.lines,
     cursor: { ...state.cursor },
     saveNumber: state.saveCounter ?? 0,
   };
@@ -59,7 +60,7 @@ export function recordUndoTreeChange(state: VimEditorState): VimEditorState {
     const updatedNode: UndoTreeNode = {
       ...curNode,
       timestamp: Date.now(),
-      lines: [...initialized.lines],
+      lines: initialized.lines,
       cursor: { ...initialized.cursor },
     };
     return {
@@ -77,7 +78,9 @@ export function recordUndoTreeChange(state: VimEditorState): VimEditorState {
     seq: newSeq,
     parentSeq: curSeq,
     timestamp: Date.now(),
-    lines: [...initialized.lines],
+    // 줄 배열은 불변이므로 복사하지 않고 같은 배열을 기록합니다 (다음 키의 areLinesEqual 이 참조 비교로 끝남).
+    // 노드 줄을 버퍼로 되살리는 jumpUndoSeq 는 새 배열로 복사합니다.
+    lines: initialized.lines,
     cursor: { ...initialized.cursor },
   };
 
@@ -96,7 +99,7 @@ export function recordUndoTreeChange(state: VimEditorState): VimEditorState {
     const lastSnap = nextUndo[nextUndo.length - 1];
     if (!lastSnap || !areLinesEqual(lastSnap.lines, parentNode.lines)) {
       nextUndo.push({
-        lines: [...parentNode.lines],
+        lines: parentNode.lines,
         cursor: { ...parentNode.cursor },
       });
     }

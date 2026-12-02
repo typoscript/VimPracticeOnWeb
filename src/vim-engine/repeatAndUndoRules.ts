@@ -313,7 +313,7 @@ export function dropEmptyInsertUndo(prev: VimEditorState, next: VimEditorState, 
   const top: StateSnapshot | undefined = stack[stack.length - 1];
   const untouched =
     key === 'Escape' && prev.mode === 'INSERT' && !rest.insertNormalSession && top === emptyInsertUndo?.snapshot &&
-    top.lines.length === rest.lines.length && top.lines.every((l, i) => l === rest.lines[i]);
+    (top.lines === rest.lines || (top.lines.length === rest.lines.length && top.lines.every((l, i) => l === rest.lines[i])));
   if (!untouched) return emptyInsertUndo ? rest : next;
   return { ...rest, undoStack: stack.slice(0, -1), redoStack: emptyInsertUndo.redoStack };
 }

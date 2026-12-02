@@ -25,8 +25,10 @@ export function pushUndoSnapshot(state: VimEditorState): VimEditorState {
   const treeState = recordUndoTreeChange(ensureUndoTreeInitialized(state));
 
   const undoMarks = undoMarksOf(treeState);
+  // 줄 배열은 불변이므로 복사하지 않고 같은 배열을 기록합니다 (큰 버퍼에서 키마다 O(n) 복사를 피함).
+  // 되살릴 때(undo·redo) 새 배열로 꺼내므로 되살린 버퍼가 다른 상태의 배열과 같은 참조가 되지 않습니다.
   const currentSnapshot: StateSnapshot = {
-    lines: [...treeState.lines],
+    lines: treeState.lines,
     cursor: { ...treeState.cursor },
     ...(undoMarks ? { undoMarks } : {}),
   };
@@ -238,7 +240,7 @@ export function undo(state: VimEditorState): VimEditorState {
   const nextUndo = state.undoStack.slice(0, -1);
 
   const currentSnapshot: StateSnapshot = {
-    lines: [...state.lines],
+    lines: state.lines,
     cursor: { ...state.cursor },
     header: { cursor: { ...lastSnapshot.cursor }, savedRange: lastSnapshot.savedRange, undoLine: lastSnapshot.undoLine },
     ...changeListUndoFields(lastSnapshot),
@@ -264,7 +266,7 @@ export function undo(state: VimEditorState): VimEditorState {
   const undoCursor = undoCursorPosition(state, lastSnapshot);
   return {
     ...state,
-    lines: lastSnapshot.lines,
+    lines: lastSnapshot.lines.slice(),
     cursor: clampCursor(lastSnapshot.lines, undoCursor, 'NORMAL'),
     undoStack: nextUndo,
     redoStack: nextRedo,
@@ -320,8 +322,8 @@ export function redo(state: VimEditorState): VimEditorState {
   const header = nextSnapshot.header && nextSnapshot.header.undoLine === undefined ? nextSnapshot.header : undefined;
   const currentSnapshot: StateSnapshot = {
     ...(header
-      ? { lines: [...state.lines], cursor: { ...header.cursor }, ...(header.savedRange ? { savedRange: header.savedRange } : {}) }
-      : { lines: [...state.lines], cursor: { ...state.cursor } }),
+      ? { lines: state.lines, cursor: { ...header.cursor }, ...(header.savedRange ? { savedRange: header.savedRange } : {}) }
+      : { lines: state.lines, cursor: { ...state.cursor } }),
     ...changeListUndoFields(nextSnapshot),
     ...swappedUndoMarks(state, nextSnapshot),
   };
@@ -349,7 +351,7 @@ export function redo(state: VimEditorState): VimEditorState {
   const redoneSeq = currentSeq ?? nextUndo.length;
   return {
     ...state,
-    lines: nextSnapshot.lines,
+    lines: nextSnapshot.lines.slice(),
     cursor: clampCursor(nextSnapshot.lines, redoCursor, 'NORMAL'),
     undoStack: nextUndo,
     redoStack: nextRedo,

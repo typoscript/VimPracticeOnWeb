@@ -6,6 +6,7 @@ import { deleteVisualSelection, yankVisualSelection } from './visual';
 import { switchBuffer, ensureBuffers, editBuffer } from './bufferEngine';
 import { switchPaneFocus } from './splitWindow';
 import { msg } from './messages';
+import { commonLineBounds } from './lineDiff';
 
 export const SPECIAL_MARK_CHARS = new Set(["'", '`', '.', '^', '[', ']', '<', '>']);
 
@@ -83,20 +84,9 @@ export function computeSpecialMarksUpdate(
   if (prevLines === nextLines) return null;
 
   const minLen = Math.min(prevLines.length, nextLines.length);
-  let firstDiff = 0;
-  while (firstDiff < minLen && prevLines[firstDiff] === nextLines[firstDiff]) {
-    firstDiff++;
-  }
+  const { pre: firstDiff, suf: suffix } = commonLineBounds(prevLines, nextLines);
   if (firstDiff === minLen && prevLines.length === nextLines.length) {
     return null;
-  }
-
-  let suffix = 0;
-  while (
-    suffix < minLen - firstDiff &&
-    prevLines[prevLines.length - 1 - suffix] === nextLines[nextLines.length - 1 - suffix]
-  ) {
-    suffix++;
   }
 
   const lastNextLine = Math.max(firstDiff, Math.min(nextLines.length - 1, nextLines.length - 1 - suffix));

@@ -17,6 +17,7 @@
     "sync:docs": "node scripts/syncAgentDocs.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "fuzz:neovim": "tsx scripts/neovimFuzz.ts",
+    "bench:engine": "tsx scripts/benchEngine.ts",
     "fixtures:neovim-fuzz": "tsx scripts/neovimFuzzFixtures.ts",
     "fixtures:neovim-cindent": "tsx scripts/neovimCindentFixtures.ts",
     "fixtures:neovim-jsindent": "tsx scripts/neovimJsIndentFixtures.ts"

@@ -53,6 +53,7 @@ import { recordUndoTreeChange } from './undoTreeEngine';
 import { pushUndoSnapshot } from './undoHistory';
 import { computeSpecialMarksUpdate } from './marks';
 import { recordChangeList } from './changelist';
+import { commonLineBounds } from './lineDiff';
 import { trackVisualOpVcol } from './visualInsert';
 import { applyScrollbindDelta } from './splitWindow';
 import {
@@ -483,17 +484,11 @@ export function rawHandleKey(
     (nextState.currentBufferId ?? 1) === (state.currentBufferId ?? 1)
   ) {
     if (nextState.lines.length === state.lines.length) {
-      let changedLine = -1;
-      let multiChanged = false;
-      for (let i = 0; i < state.lines.length; i++) {
-        if (state.lines[i] !== nextState.lines[i]) {
-          if (changedLine === -1) changedLine = i;
-          else {
-            multiChanged = true;
-            break;
-          }
-        }
-      }
+      // 바뀐 줄이 하나뿐인지: 앞뒤로 같은 줄을 뺀 나머지가 한 줄이면 그 줄입니다 (lineDiff.ts, 키마다 한 번만 훑음)
+      const len = state.lines.length;
+      const { pre, suf } = commonLineBounds(state.lines, nextState.lines);
+      const changedLine = pre < len ? pre : -1;
+      const multiChanged = changedLine >= 0 && pre + suf < len - 1;
       if (!multiChanged && changedLine >= 0) {
         const curBufId = nextState.currentBufferId ?? 1;
         const prevSnap = nextState.lineUndoSnapshot;

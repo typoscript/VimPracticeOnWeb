@@ -167,8 +167,8 @@ export function applySearchOffset(
     const line = Math.max(0, Math.min(lines.length - 1, match.line));
     const base = offset?.type === 'end' ? match.col + Math.max(0, match.length - 1) : match.col;
     let pos: CursorPosition = { line, col: base };
-    const ops = vimPositionOps(lines);
-    for (let c = offset?.offset ?? 0; c !== 0; c += c > 0 ? -1 : 1) {
+    const ops = offset?.offset ? vimPositionOps(lines) : null;
+    for (let c = offset?.offset ?? 0; ops && c !== 0; c += c > 0 ? -1 : 1) {
       const [next, r] = c > 0 ? ops.incl(pos) : ops.decl(pos);
       pos = next;
       if (r === -1) break;
@@ -317,26 +317,31 @@ export function findSearchTarget(
   if (matches.length === 0) return null;
   // 줄 오프셋(+N/-N)은 도착 줄이 아니라 매치 시작 위치를 커서와 비교합니다 (Vim 동작)
   const lineOffset = offset?.type === 'line';
-  const withTarget = matches.map((match) => {
+  // 매치마다 도착 위치를 필요할 때만 구합니다 (큰 버퍼의 incsearch 에서 모든 매치를 계산하지 않도록)
+  const withTarget = (match: SearchMatch) => {
     const target = applySearchOffset(lines, match, offset);
     return { match, target, probe: lineOffset ? { line: match.line, col: match.col } : target };
-  });
+  };
   if (forward) {
     // includeAtCursor: 오프셋 없는 첫 `/pat` 입력은 커서 위치의 매치도 허용(기존 동작 유지)
-    const hit = withTarget.find(
-      (c) =>
+    for (const match of matches) {
+      const c = withTarget(match);
+      if (
         isAfter(c.probe, from) ||
         (includeAtCursor && !offset && c.probe.line === from.line && c.probe.col === from.col)
-    );
-    return hit
-      ? { match: hit.match, target: hit.target, wrapped: false }
-      : { match: withTarget[0].match, target: withTarget[0].target, wrapped: true };
+      ) {
+        return { match: c.match, target: c.target, wrapped: false };
+      }
+    }
+    const first = withTarget(matches[0]);
+    return { match: first.match, target: first.target, wrapped: true };
   }
-  for (let i = withTarget.length - 1; i >= 0; i--) {
-    if (isAfter(from, withTarget[i].probe)) {
-      return { match: withTarget[i].match, target: withTarget[i].target, wrapped: false };
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const c = withTarget(matches[i]);
+    if (isAfter(from, c.probe)) {
+      return { match: c.match, target: c.target, wrapped: false };
     }
   }
-  const last = withTarget[withTarget.length - 1];
+  const last = withTarget(matches[matches.length - 1]);
   return { match: last.match, target: last.target, wrapped: true };
 }

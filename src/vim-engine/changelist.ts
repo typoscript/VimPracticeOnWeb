@@ -8,6 +8,7 @@ import type { ChangeListHint, ChangeListItem, VimEditorState } from './types';
 import { clampCursor } from './cursor';
 import { getOptions } from './setOptionsCore';
 import { msg } from './messages';
+import { commonLineBounds } from './lineDiff';
 import { adjustTrackedCols, adjustTrackedLines, collectTrackedMarks, restoreUndoMarks, writeTrackedMarks, type TrackedMark } from './markAdjust';
 
 /** Vim JUMPLISTSIZE: 변경 목록 최대 길이 */
@@ -508,10 +509,7 @@ function changedHunks(prev: VimEditorState, next: VimEditorState, splitHunks: bo
 }
 
 function trimmedHunk(a: readonly string[], b: readonly string[]): Hunk[] {
-  let pre = 0;
-  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
-  let suf = 0;
-  while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+  const { pre, suf } = commonLineBounds(a, b);
   const oldCount = a.length - pre - suf;
   const newCount = b.length - pre - suf;
   return oldCount === 0 && newCount === 0 ? [] : [{ oldStart: pre, oldCount, newStart: pre, newCount }];
